@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.7.0` (2026-11-29 · 11:33 AM PHT) — *Formulas & Editing & Spreadsheet & Cells Improvements*
+**Current Version:** `v2.7.1` (2026-11-29 · 11:46 AM PHT) — *Sheets & Templates & Workspace & Navigation Improvements*
 
+- **v2.7.1** (2026-11-29 · 11:46 AM PHT) — **Sheets & Templates & Workspace & Navigation Improvements**
+  - Updated Sheet Tabs styling and Light/Dark theme appearance.
+  - Updated Main Workspace functionality and layout.
+  - Updated application configuration and package dependencies.
+  - Automatically updated downloadable User Manual (PDF) with the latest release notes and version.
 - **v2.7.0** (2026-11-29 · 11:33 AM PHT) — **Formulas & Editing & Spreadsheet & Cells Improvements**
   - Updated Auto Computations computations and financial logic.
   - Updated styling and cell colors for QR PH, Metrobank, Total, Salary, Balance, MP2, GoTyme in the Budget Table.
@@ -40,10 +45,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated Main Workspace functionality and layout.
   - Updated Charts & Analytics styling and Light/Dark theme appearance.
   - Updated Monthly Summary styling and Light/Dark theme appearance.
-- **v2.5.4** (2026-11-25 · 9:06 PM PHT) — **PWA & Public Assets & App Package & Version Updates**
-  - Updated PWA & Public Assets styling and Light/Dark theme appearance.
-  - Updated application configuration and package dependencies.
-  - Automatically updated downloadable User Manual (PDF) with the latest release notes and version.
 <!-- AUTO-RELEASE-END -->
 
 ---
