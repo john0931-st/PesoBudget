@@ -51,11 +51,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'sheet-title-options',
       targetId: 'coach-sheet-title-menu',
       viewLabel: 'Budget Sheet',
-      title: 'Sheet Title & Column Options',
+      title: 'Centered Title, Options & Clipboard Icons',
       whatItDoes:
-        'Displays the active sheet heading and opens worksheet layout controls.',
+        'Keeps the sheet title centered between top-left Undo/Redo arrows and top-right icon-only Range, Copy, and Paste buttons.',
       whatYouCanDo:
-        'Tap the three-dot menu to rename the title, add or remove custom currency/text columns, or open Merge & Unmerge options.',
+        'Tap the three-dot menu to rename the title, add/remove columns, or merge cells, or use the top-right Range, Copy, and Paste icons (Paste grays out until cells are copied and clears after pasting).',
       preferredPlacement: 'bottom',
     },
     {
@@ -84,11 +84,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'sheet-amount-formula',
       targetId: 'coach-cell-amount-formula',
       viewLabel: 'Budget Sheet',
-      title: 'Amounts, Formulas (=) & Copy / Paste',
+      title: 'Amounts, Formulas (=) & Cross-Sheet Copy/Paste',
       whatItDoes:
         'Stores monthly or 15th Kinsenas bill amounts (Lazada and Others merge Monthly + Kinsenas) with formulas, notes, and cross-sheet clipboard support.',
       whatYouCanDo:
-        'Tap once to Edit, attach a Note, select a Range (Shift+Click / Arrows), and Copy (Ctrl+C) then switch sheets and Paste (Ctrl+V) with values, =formulas, and notes intact.',
+        'Tap once for compact Edit, Move, Merge, Clear, and Note actions cleanly above the bottom tabs, or select cells and use the top-right Range & Copy icons (Ctrl+C), switch sheets, and tap Paste (Ctrl+V).',
       preferredPlacement: 'bottom',
     },
     {
@@ -99,7 +99,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       whatItDoes:
         'Tracks whether each expense is already paid or carried forward to the next cutoff.',
       whatYouCanDo:
-        'Tap Remarks to choose Settled, Deferred, Clear, or use Copy Remark / Paste Here. Shift+Click (or Range mode) includes Remarks in multi-cell Copy & Paste.',
+        'Tap any Remarks cell to mark a bill as Settled, Deferred (carries into your next clean sheet automatically), or Clear. Use Range mode or Shift+Arrows to include Remarks in Copy & Paste.',
       preferredPlacement: 'bottom',
     },
     {
@@ -110,7 +110,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       whatItDoes:
         'Combines base pay and carryover balance, deducts Total Bills, locked MP2, and withdrawable savings, and compares Total, SALARY, and BALANCE against your previous sheet.',
       whatYouCanDo:
-        'Tap SALARY (or Breakdown) to set pay and carryover. Total, SALARY, and BALANCE remarks update automatically in a compact 2-line view with no manual popup.',
+        'Tap Total, SALARY, or BALANCE under Monthly/Kinsenas and pick fx Edit for formulas (or Breakdown on SALARY). If extra buttons extend past the edge, watch the swipe animation and tap or swipe the » / « arrows inside the bar.',
       preferredPlacement: 'top',
     },
     {
@@ -121,7 +121,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       whatItDoes:
         'Switches between monthly sheets (while keeping copied cells ready to paste), opens visual reports, and tracks your edit history.',
       whatYouCanDo:
-        'Copy cells on one sheet, tap another sheet tab here, then tap a target cell and hit Paste (Ctrl+V). Open Summary & Graphs or Change Log anytime for their own guides.',
+        'Copy cells on one sheet, tap another sheet tab here, select a destination cell, and click the top-right Paste icon (Ctrl+V). Open Summary & Graphs or Change Log anytime for their own guides.',
       preferredPlacement: 'top',
     },
   ],

@@ -2048,7 +2048,7 @@ export default function App() {
       emitToast({
         type: 'info',
         title: payload.rowCount === 1 && payload.colCount === 1 ? 'Cell Copied' : 'Cells Copied',
-        message: `Copied ${payload.summaryLabel} from ${payload.sourceSheetName}${extrasText}. Switch to any sheet & press Ctrl+V or Paste.`,
+        message: `Copied ${payload.summaryLabel} from ${payload.sourceSheetName}${extrasText}. Select a target cell on any sheet & press Ctrl+V or the top-right Paste icon.`,
         durationMs: 3200,
       });
     },
@@ -2097,6 +2097,7 @@ export default function App() {
         [activeMonthId]: result.updatedMonth,
       };
       persistMonths(updatedMonths);
+      setCellClipboard(null);
 
       // Keep activeCell synced with newly pasted input & note
       const latestMonth = monthsRef.current[activeMonthId] || result.updatedMonth;

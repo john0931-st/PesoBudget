@@ -63,12 +63,13 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'shortcuts',
     badge: 'Speed & Precision',
-    title: 'Copy & Paste Across Sheets, Range Select & Undo/Redo',
+    title: 'Top-Right Range, Copy & Paste + Undo/Redo',
     description:
-      'Tap any cell once for quick actions, select multiple cells via Range or Shift+Click/Arrows, and Copy (Ctrl+C) & Paste (Ctrl+V) across any sheet keeping values, =formulas, sticky notes, and remarks.',
+      'Tap any cell once for a clean action bar inside the table (never blocking the bottom sheet tabs), select multiple cells via Shift+Click/Arrows or the top-right Range icon, and Copy (Ctrl+C) & Paste (Ctrl+V) across any sheet keeping values, =formulas, sticky notes, and remarks.',
     highlights: [
-      'Press Enter or F2 (or double-click) to edit amounts (start with "=" for math), labels, and headers',
-      'Copy a single cell or Range (Shift+Click or Range button), switch to another sheet, and Paste with values, formulas, notes & remarks intact',
+      'Press Enter or F2 (or double-click) to edit amounts (= for math) and labels, or tap fx Edit on Total, SALARY, and BALANCE under Monthly/Kinsenas',
+      'When extra buttons overflow (such as on SALARY), a subtle swipe animation and animated edge arrows (« / ») show you can swipe inside the bar',
+      'Use the icon-only Range, Copy & Paste buttons at the top-right of the table (Paste grays out automatically when empty or after pasting)',
       'Press Ctrl+Z anytime to Undo edits (including pastes), Ctrl+Y to Redo, merge/unmerge cutoffs, or attach cell sticky notes',
     ],
     icon: Keyboard,

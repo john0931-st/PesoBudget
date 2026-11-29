@@ -57,6 +57,8 @@ import {
   Copy,
   ClipboardPaste,
   Scan,
+  ChevronsLeft,
+  ChevronsRight,
 } from 'lucide-react';
 import {
   CellClipboardPayload,
@@ -449,8 +451,56 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
 
   const rows = monthData.rows;
 
-  // Floating Action Popup ref for outside click detection
+  // Floating Action Popup refs & horizontal swipe hint state
   const activeCellPopupRef = useRef<HTMLDivElement>(null);
+  const popupScrollRef = useRef<HTMLDivElement>(null);
+  const [popupScrollHint, setPopupScrollHint] = useState<{
+    canLeft: boolean;
+    canRight: boolean;
+  }>({ canLeft: false, canRight: false });
+
+  const updatePopupScrollHints = () => {
+    const el = popupScrollRef.current;
+    if (!el) {
+      setPopupScrollHint((prev) =>
+        prev.canLeft || prev.canRight ? { canLeft: false, canRight: false } : prev
+      );
+      return;
+    }
+    const canLeft = el.scrollLeft > 4;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setPopupScrollHint((prev) =>
+      prev.canLeft === canLeft && prev.canRight === canRight ? prev : { canLeft, canRight }
+    );
+  };
+
+  useLayoutEffect(() => {
+    const el = popupScrollRef.current;
+    if (el) {
+      el.scrollLeft = 0;
+    }
+  }, [activeCell?.rowId, activeCell?.column]);
+
+  useEffect(() => {
+    const el = popupScrollRef.current;
+    if (!el) {
+      setPopupScrollHint({ canLeft: false, canRight: false });
+      return;
+    }
+
+    const measure = () => updatePopupScrollHints();
+    measure();
+    const rafId = requestAnimationFrame(measure);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener('resize', measure, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [activeCell?.rowId, activeCell?.column, editingCell, editingLabelRowId, rows, effectiveColumnOrder]);
 
   // When selection or inline edit is active, clicking/tapping outside dismisses selection cleanly
   useEffect(() => {
@@ -462,6 +512,9 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
       }
       const target = e.target as HTMLElement | null;
       if (!target) return;
+      if (target.closest('[data-clipboard-toolbar="true"]')) {
+        return;
+      }
       const isCell = target.closest('td');
       if (!isCell) {
         onSelectCell(null as any, null as any, '', '');
@@ -1439,7 +1492,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   };
 
   return (
-    <div className="w-full h-full min-h-0 flex flex-col p-1 sm:p-1.5 select-text">
+    <div className="relative w-full h-full min-h-0 flex flex-col p-1 sm:p-1.5 select-text">
       <div className="w-full h-full min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-300/90 dark:border-slate-700/90 ring-1 ring-slate-900/[0.04] dark:ring-white/[0.06] shadow-[0_0_16px_rgba(15,23,42,0.08),0_1px_4px_rgba(15,23,42,0.05)] dark:shadow-[0_0_20px_rgba(0,0,0,0.45),0_1px_4px_rgba(0,0,0,0.3)] rounded-2xl overflow-hidden transition-colors">
         {/* Editable Master Sheet Header: Icon-only Undo/Redo Arrows + Always Centered Title + 3-Dots Column Menu */}
         <div className="bg-gradient-to-b from-slate-50/90 to-white dark:from-slate-900 dark:to-slate-900 border-b border-slate-200/90 dark:border-slate-800 py-2 sm:py-2.5 px-2.5 sm:px-4 relative group select-none shrink-0">
@@ -1492,18 +1545,21 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-[minmax(60px,1fr)_minmax(0,auto)_minmax(60px,1fr)] items-center gap-2 w-full">
+            <div className="grid grid-cols-[minmax(82px,1fr)_minmax(0,auto)_minmax(82px,1fr)] sm:grid-cols-[minmax(96px,1fr)_minmax(0,auto)_minmax(96px,1fr)] items-center gap-1.5 sm:gap-2 w-full">
               {/* Left slot: Icon-only Undo & Redo arrows (no text) */}
-              <div className="flex items-center gap-1 justify-self-start">
+              <div
+                data-clipboard-toolbar="true"
+                className="flex items-center gap-1 justify-self-start shrink-0"
+              >
                 <button
                   type="button"
                   disabled={!canUndo || !onUndo}
                   onClick={() => onUndo?.()}
                   title="Undo (Ctrl+Z)"
                   aria-label="Undo"
-                  className="w-7 h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
                 >
-                  <Undo2 className="w-4 h-4" />
+                  <Undo2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
                 <button
                   type="button"
@@ -1511,19 +1567,19 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                   onClick={() => onRedo?.()}
                   title="Redo (Ctrl+Y)"
                   aria-label="Redo"
-                  className="w-7 h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
                 >
-                  <Redo2 className="w-4 h-4" />
+                  <Redo2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               </div>
 
               {/* Center slot: Symmetrically centered sheet title + 3-dot options button */}
               <div
                 data-coach-target="coach-sheet-title-menu"
-                className="flex items-center justify-center gap-1 min-w-0 max-w-full rounded-lg px-1"
+                className="flex items-center justify-center gap-1 min-w-0 max-w-full rounded-lg px-0.5 sm:px-1"
               >
-                <div className="w-7 h-7 shrink-0" aria-hidden="true" />
-                <h1 className={`${adaptive.titleFont} font-extrabold text-slate-900 dark:text-slate-100 font-sans uppercase text-center px-1.5 truncate`}>
+                <div className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" aria-hidden="true" />
+                <h1 className={`${adaptive.titleFont} font-extrabold text-slate-900 dark:text-slate-100 font-sans uppercase text-center px-1 truncate`}>
                   {currentSheetTitle}
                 </h1>
                 <button
@@ -1539,14 +1595,81 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                     }
                   }}
                   title="Sheet Options: Edit Title, Add/Remove Column, Merge/Unmerge Cells"
-                  className="w-7 h-7 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-slate-800 border border-transparent hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer shrink-0"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-slate-800 border border-transparent hover:border-slate-300 dark:hover:border-slate-700 transition-colors cursor-pointer shrink-0"
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               </div>
 
-              {/* Right slot: Balancing spacer matching left controls width so title stays dead-center */}
-              <div className="w-[60px] justify-self-end shrink-0" aria-hidden="true" />
+              {/* Right slot: Icon-only Range, Copy, and Paste buttons (no words, equal grid track keeps title dead-center) */}
+              <div
+                data-clipboard-toolbar="true"
+                className="flex items-center gap-1 justify-self-end shrink-0"
+              >
+                <button
+                  type="button"
+                  disabled={!activeCell}
+                  onClick={() => setIsRangeSelectMode((prev) => !prev)}
+                  title={
+                    !activeCell
+                      ? 'Select a starting cell first to pick a range'
+                      : isRangeSelectMode
+                      ? 'Tap another cell to finish range selection (Esc to cancel)'
+                      : 'Select Range (or hold Shift + Click / Arrow keys)'
+                  }
+                  aria-label="Select cell range"
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border transition-colors cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed ${
+                    isRangeSelectMode
+                      ? 'bg-emerald-600 text-white border-emerald-500 animate-pulse'
+                      : 'border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80'
+                  }`}
+                >
+                  <Scan className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!activeCell || !onCopyCells}
+                  onClick={() => {
+                    const payload = triggerCopySelection();
+                    if (payload) {
+                      navigator.clipboard?.writeText?.(payload.plainText).catch(() => {});
+                    }
+                    setIsRangeSelectMode(false);
+                  }}
+                  title={
+                    !activeCell
+                      ? 'Select a cell or range to copy (Ctrl+C)'
+                      : isMultiCellSelection && selectionRect
+                      ? `Copy ${selectionRect.rowCount}×${selectionRect.colCount} cells (Ctrl+C)`
+                      : 'Copy selected cell or range (Ctrl+C)'
+                  }
+                  aria-label="Copy cell or range"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-sky-600 dark:text-sky-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!cellClipboard || !activeCell || !onPasteCells}
+                  onClick={() => {
+                    triggerPasteAtActive();
+                    setIsRangeSelectMode(false);
+                  }}
+                  title={
+                    !cellClipboard
+                      ? 'Paste (no copied cell or range)'
+                      : !activeCell
+                      ? `Select a target cell to paste "${cellClipboard.summaryLabel}" (Ctrl+V)`
+                      : `Paste "${cellClipboard.summaryLabel}" here (Ctrl+V)`
+                  }
+                  aria-label="Paste copied cell or range"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -1624,21 +1747,6 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                 {cellClipboard.formulasCount > 0 ? ` · ${cellClipboard.formulasCount} fx` : ''}
                 {cellClipboard.notesCount > 0 ? ` · ${cellClipboard.notesCount} note${cellClipboard.notesCount > 1 ? 's' : ''}` : ''}
               </span>
-              {activeCell && onPasteCells ? (
-                <button
-                  type="button"
-                  onClick={() => triggerPasteAtActive()}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-bold text-[10px] transition-colors cursor-pointer"
-                  title="Paste into selected cell or range (Ctrl+V)"
-                >
-                  <ClipboardPaste className="w-2.5 h-2.5" />
-                  <span>Paste</span>
-                </button>
-              ) : (
-                <span className="text-[10px] text-sky-700/85 dark:text-sky-300/80 hidden sm:inline">
-                  · Tap cell &amp; Paste (Ctrl+V)
-                </span>
-              )}
               {onClearClipboard && (
                 <button
                   type="button"
@@ -2508,12 +2616,40 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
         </div>
       </div>
 
-      {/* Sleek Floating Micro-Action Bar for Active Cell (Non-Blocking, Replaces Redundant Popups) */}
-      {activeCell && !editingCell && !editingLabelRowId && (
+      {/* Sleek Floating Micro-Action Bar for Active Cell (Positioned Inside Table Bounds Above Bottom Sheet Tabs) */}
+      {activeCell && !editingCell && !editingLabelRowId && !isMultiCellSelection && (
         <div
           ref={activeCellPopupRef}
-          className="fixed pb-floating-bottom left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-md text-white px-3.5 sm:px-4 py-2 rounded-full shadow-2xl border border-slate-700 dark:border-slate-600 flex items-center gap-2 lg:gap-2.5 text-xs sm:text-[13px] lg:text-sm select-none animate-in slide-in-from-bottom-3 duration-150 max-w-[94vw] overflow-x-auto"
+          className="no-print absolute bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-md text-white rounded-full shadow-2xl border border-slate-700 dark:border-slate-600 flex items-center select-none animate-in slide-in-from-bottom-3 duration-150 max-w-[calc(100%-16px)] overflow-hidden"
         >
+          {/* Left Edge Swipe-Back Hint when scrolled right */}
+          {popupScrollHint.canLeft && (
+            <button
+              type="button"
+              onClick={() => {
+                popupScrollRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
+              }}
+              aria-label="Swipe or tap to scroll left"
+              title="Swipe or tap to view previous buttons"
+              className="absolute left-0 inset-y-0 z-20 flex items-center pl-1.5 pr-4 bg-gradient-to-r from-slate-950 via-slate-900/90 to-transparent dark:from-slate-900 dark:via-slate-800/90 text-emerald-300 hover:text-white cursor-pointer transition-opacity"
+            >
+              <ChevronsLeft className="w-4 h-4 pb-swipe-arrow-left drop-shadow" />
+            </button>
+          )}
+
+          <div
+            ref={popupScrollRef}
+            onScroll={updatePopupScrollHints}
+            className={`no-scrollbar overflow-x-auto flex items-center py-1.5 sm:py-2 text-xs sm:text-[13px] lg:text-sm scroll-smooth ${
+              popupScrollHint.canLeft ? 'pl-7 sm:pl-8' : 'pl-2.5 sm:pl-3.5'
+            } ${popupScrollHint.canRight ? 'pr-7 sm:pr-8' : 'pr-2.5 sm:pr-3.5'}`}
+          >
+            <div
+              key={`${activeCell.rowId}_${activeCell.column}`}
+              className={`flex items-center gap-1 sm:gap-1.5 lg:gap-2 ${
+                popupScrollHint.canRight || popupScrollHint.canLeft ? 'pb-popup-swipe-peek' : ''
+              }`}
+            >
           {(() => {
             const activeRowObj = rows[activeCell.rowId];
             const activeRowRanges = getEffectiveRowMergeRanges(
@@ -2531,52 +2667,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
 
             return (
               <>
-                {/* Title box: Hidden for single formula rows (total, salary, balance) on monthly/cutoff15th unless multi-cell range */}
-                {(isMultiCellSelection ||
-                  !['total', 'salary', 'balance'].includes(activeCell.rowId) ||
-                  Boolean(customColMap[activeCell.column]) ||
-                  Boolean(activeMergeMatch)) && (
-                  <div className="flex items-center gap-1.5 max-w-[170px] sm:max-w-[230px] lg:max-w-[300px] truncate pr-2 border-r border-slate-700 dark:border-slate-600">
-                    {isMultiCellSelection && selectionRect ? (
-                      <>
-                        <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
-                          Range:
-                        </span>
-                        <span className="font-semibold text-slate-100 truncate text-xs sm:text-[13px] lg:text-sm">
-                          {selectionRect.rowCount}×{selectionRect.colCount} Cells
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        {activeMergeMatch ? (
-                          <span className="text-[11px] sm:text-xs text-sky-400 font-mono uppercase font-bold shrink-0">
-                            Merged:
-                          </span>
-                        ) : activeCell.column === 'payments' ? (
-                          <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
-                            Item:
-                          </span>
-                        ) : activeCell.column === 'remarks' ? (
-                          <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
-                            Remarks:
-                          </span>
-                        ) : customColMap[activeCell.column] ? (
-                          <span className="text-[11px] sm:text-xs text-sky-400 font-mono uppercase font-bold truncate max-w-[90px]">
-                            {customColMap[activeCell.column].label}:
-                          </span>
-                        ) : null}
-                        <span className="font-semibold text-slate-100 truncate text-xs sm:text-[13px] lg:text-sm">
-                          {activeCell.rowLabel}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )}
-
                 {/* Single-cell actions */}
-                {!isMultiCellSelection && (
-                  <>
-                    {/* Edit Formula button for Total, Salary, and Balance */}
+                    {/* Formula Edit button for Total, Salary, and Balance */}
                     {['total', 'salary', 'balance'].includes(activeCell.rowId) &&
                       (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') && (
                         <button
@@ -2588,11 +2680,12 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                               column: activeCell.column,
                             });
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white rounded-full font-bold transition-all cursor-pointer text-[11px] sm:text-xs lg:text-sm shadow-md border border-purple-400/40 shrink-0"
+                          className="flex items-center gap-1 px-2.5 py-1 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white rounded-full font-bold transition-all cursor-pointer text-[11px] sm:text-xs lg:text-sm shadow-md border border-purple-400/40 shrink-0"
                           title="Edit Formula"
+                          aria-label="Edit Formula"
                         >
                           <span className="italic font-serif font-bold text-xs lg:text-sm bg-purple-900/60 px-1 rounded">fx</span>
-                          <span>Edit Formula</span>
+                          <span>Edit</span>
                         </button>
                       )}
 
@@ -2740,81 +2833,23 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                         </>
                       );
                     })()}
-                  </>
-                )}
 
-                {/* Range Selection Toggle (Shift+Click / Shift+Arrows on desktop, 2-tap on mobile) */}
                 <button
                   type="button"
-                  onClick={() => setIsRangeSelectMode((prev) => !prev)}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0 ${
-                    isRangeSelectMode
-                      ? 'bg-emerald-500 text-white border border-emerald-300 animate-pulse'
-                      : 'bg-white/10 hover:bg-white/20 text-slate-200'
-                  }`}
-                  title="Select multi-cell range (or hold Shift + Click / Arrow keys)"
+                  onClick={() => {
+                    onOpenNotePopover(
+                      activeCell.rowId as RowId,
+                      activeCell.column,
+                      activeCell.note || '',
+                      `${activeCell.rowLabel} (${getColumnDisplayLabel(activeCell.column)})`
+                    );
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 text-amber-300 hover:bg-amber-950/50 active:bg-amber-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                  title="Add or Edit Cell Note"
                 >
-                  <Scan className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-                  <span>{isRangeSelectMode ? 'Tap End' : 'Range'}</span>
+                  <Sparkles className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-400" />
+                  <span>{activeCell.note ? 'Note ✓' : 'Note'}</span>
                 </button>
-
-                {/* Copy Cell / Range (Value + Formula + Note + Remarks) */}
-                {onCopyCells && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const payload = triggerCopySelection();
-                      if (payload) {
-                        navigator.clipboard?.writeText?.(payload.plainText).catch(() => {});
-                      }
-                      setIsRangeSelectMode(false);
-                    }}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                    title="Copy selected cell(s) with value, formula, and note (Ctrl+C)"
-                  >
-                    <Copy className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
-                    <span>
-                      {isMultiCellSelection && selectionRect
-                        ? `Copy (${selectionRect.rowCount}×${selectionRect.colCount})`
-                        : 'Copy'}
-                    </span>
-                  </button>
-                )}
-
-                {/* Paste Copied Cell(s) onto target sheet/cell */}
-                {cellClipboard && onPasteCells && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerPasteAtActive();
-                      setIsRangeSelectMode(false);
-                    }}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shadow-xs shrink-0"
-                    title={`Paste "${cellClipboard.summaryLabel}" into selected cell or range (Ctrl+V)`}
-                  >
-                    <ClipboardPaste className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-                    <span>Paste</span>
-                  </button>
-                )}
-
-                {!isMultiCellSelection && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenNotePopover(
-                        activeCell.rowId as RowId,
-                        activeCell.column,
-                        activeCell.note || '',
-                        `${activeCell.rowLabel} (${getColumnDisplayLabel(activeCell.column)})`
-                      );
-                    }}
-                    className="flex items-center gap-1 px-2 py-1 text-amber-300 hover:bg-amber-950/50 active:bg-amber-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                    title="Add or Edit Cell Note"
-                  >
-                    <Sparkles className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-400" />
-                    <span>{activeCell.note ? 'Note ✓' : 'Note'}</span>
-                  </button>
-                )}
 
                 <button
                   type="button"
@@ -2831,6 +2866,23 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
               </>
             );
           })()}
+            </div>
+          </div>
+
+          {/* Right Edge Animated Swipe Indicator when extra buttons lie off-screen */}
+          {popupScrollHint.canRight && (
+            <button
+              type="button"
+              onClick={() => {
+                popupScrollRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
+              }}
+              aria-label="Swipe or tap to scroll right"
+              title="Swipe or tap to view more buttons"
+              className="absolute right-0 inset-y-0 z-20 flex items-center pr-1.5 pl-4 bg-gradient-to-l from-slate-950 via-slate-900/90 to-transparent dark:from-slate-900 dark:via-slate-800/90 text-emerald-300 hover:text-white cursor-pointer transition-opacity"
+            >
+              <ChevronsRight className="w-4 h-4 pb-swipe-arrow-right drop-shadow" />
+            </button>
+          )}
         </div>
       )}
 
@@ -2920,50 +2972,6 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                 <span>Clear</span>
               </button>
             </div>
-
-            {(onCopyCells || (cellClipboard && onPasteCells)) && (
-              <div className="mt-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                {onCopyCells && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const singleRange: CellSelectionRange = {
-                        anchorRowId: remarksPopupTarget.rowId,
-                        anchorCol: 'remarks',
-                        focusRowId: remarksPopupTarget.rowId,
-                        focusCol: 'remarks',
-                      };
-                      const payload = triggerCopySelection(singleRange);
-                      if (payload) {
-                        navigator.clipboard?.writeText?.(payload.plainText).catch(() => {});
-                      }
-                      setRemarksPopupTarget(null);
-                    }}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy Remark</span>
-                  </button>
-                )}
-                {cellClipboard && onPasteCells && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const targetAnchor: CellCoord = {
-                        rowId: remarksPopupTarget.rowId,
-                        column: 'remarks',
-                      };
-                      onPasteCells(targetAnchor, null, displayedRowOrder);
-                      setRemarksPopupTarget(null);
-                    }}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    <ClipboardPaste className="w-3.5 h-3.5" />
-                    <span>Paste Here</span>
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </div>
       )}

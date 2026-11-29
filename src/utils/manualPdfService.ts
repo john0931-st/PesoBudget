@@ -260,15 +260,21 @@ export function downloadUserManualPdf(): {
         const tblW = winW - 16;
         const colW = [148, 110, 110, tblW - 368];
 
-        // Sheet Title Row
+        // Sheet Title Row (Left Undo/Redo arrows, Always-Centered Title, Right Range/Copy/Paste icons)
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(15, 23, 42);
         doc.setLineWidth(0.7);
         doc.rect(tblX, tblY, tblW, 13, 'FD');
         doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.5);
+        doc.setTextColor(5, 150, 105);
+        doc.text('[<] [>]', tblX + 6, tblY + 8.5);
         doc.setFontSize(7.5);
         doc.setTextColor(15, 23, 42);
         doc.text('OCTOBER 2026', tblX + tblW / 2, tblY + 9, { align: 'center' });
+        doc.setFontSize(5.2);
+        doc.setTextColor(2, 132, 199);
+        doc.text('[Range] [Copy] [Paste]', tblX + tblW - 6, tblY + 8.5, { align: 'right' });
 
         // Header Row
         const hdrY = tblY + 13;
@@ -383,15 +389,15 @@ export function downloadUserManualPdf(): {
         drawCalloutBadge(tblX + tblW - 4, hdrY + 34, '3', [15, 23, 42]);
 
         // 4. Floating Micro-Action Bar
-        const barW = 285;
+        const barW = 270;
         const barX = winX + (winW - barW) / 2;
         const barY = topY + 137;
         doc.setFillColor(15, 23, 42);
         doc.roundedRect(barX, barY, barW, 15, 7.5, 7.5, 'F');
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6);
+        doc.setFontSize(6.2);
         doc.setTextColor(255, 255, 255);
-        doc.text('fx  |  Edit  |  Merge  |  Range  |  Copy  |  Paste  |  Note', barX + barW / 2, barY + 9.5, {
+        doc.text('fx Edit  |  Breakdown  |  Merge  |  Clear  |  Note', barX + barW / 2, barY + 9.5, {
           align: 'center',
         });
         drawCalloutBadge(barX + barW + 10, barY + 7.5, '4', [124, 58, 237]);
@@ -423,7 +429,7 @@ export function downloadUserManualPdf(): {
           { num: '1', text: 'Top Bar (Tabs, Year, Currency, Add, Theme, Sync, Settings)', color: [220, 38, 38], x: winX + 8, yOff: 0 },
           { num: '2', text: 'Formula Bar (fx & Notes)', color: [2, 132, 199], x: winX + 216, yOff: 0 },
           { num: '3', text: 'Color-Coded Table Rows', color: [15, 23, 42], x: winX + 344, yOff: 0 },
-          { num: '4', text: 'Floating Cell Action Pill (appears on cell tap)', color: [124, 58, 237], x: winX + 8, yOff: 16 },
+          { num: '4', text: 'Floating Cell Action Pill (inside table above sheet tabs)', color: [124, 58, 237], x: winX + 8, yOff: 16 },
           { num: '5', text: 'Bottom Month Sheet Tabs', color: [217, 119, 6], x: winX + 230, yOff: 16 },
         ];
         for (const item of legendItems) {
@@ -482,9 +488,9 @@ export function downloadUserManualPdf(): {
         doc.setFillColor(15, 23, 42);
         doc.roundedRect(leftX + 10, topY + 70, panelW - 20, 20, 10, 10, 'F');
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.4);
+        doc.setFontSize(6.8);
         doc.setTextColor(255, 255, 255);
-        doc.text('fx  |  Edit  |  Merge  |  Range  |  Copy  |  Paste  |  Note', leftX + panelW / 2, topY + 82.5, {
+        doc.text('fx Edit  |  Merge  |  Clear  |  Note', leftX + panelW / 2, topY + 82.5, {
           align: 'center',
         });
         doc.setFont('helvetica', 'normal');
@@ -921,13 +927,13 @@ export function downloadUserManualPdf(): {
       feature: 'Budget Table & Filter Strip',
       location: 'Main center canvas',
       explanation:
-        'Features an always-centered sheet title with icon-only Undo/Redo arrows, centered Remarks Filter strip (All, Settled, Deferred, Unset) with one-tap Settle Unset and persistent Copied-Cells clipboard pill across sheets, keyboard Ctrl+Z / Ctrl+Y Undo/Redo, 4-way navigation, negative signs beside numbers, all-caps SALARY/BALANCE rows, and Emerald or pulsing Rose balances.',
+        'Features an always-centered sheet title flanked by icon-only Undo/Redo arrows (top-left) and icon-only Range, Copy, and Paste buttons (top-right, with Paste automatically graying out when no data is copied or after pasting), centered Remarks Filter strip (All, Settled, Deferred, Unset) with Settle Unset, keyboard Ctrl+Z / Ctrl+Y Undo/Redo, 4-way navigation, negative signs beside numbers, all-caps SALARY/BALANCE rows, and Emerald or pulsing Rose balances.',
     },
     {
       feature: 'Active Cell Action Bar',
-      location: 'Floating bottom bar',
+      location: 'Inside table above sheet tabs',
       explanation:
-        'Appears when any cell or multi-cell range is selected so you can edit values, launch formulas, open Salary Breakdown, merge or unmerge cells, select ranges, Copy/Paste across sheets, clear values, or attach notes.',
+        'Appears cleanly above the bottom tabs when a cell is tapped for Edit (or fx Edit on summary rows), Breakdown, Merge, row arrows, Clear, or Note—showing a subtle swipe animation and animated edge arrows (« / ») whenever more buttons lie off-screen.',
     },
     {
       feature: 'Bottom Sheet Tabs',
@@ -975,15 +981,15 @@ export function downloadUserManualPdf(): {
     },
     {
       feature: 'Multi-Cell Range Selection',
-      location: 'Floating Bar -> Range / Shift+Click',
+      location: 'Table Top-Right Range Icon / Shift+Click',
       explanation:
-        'Selects a rectangular block of cells across rows and columns using Shift+Click, Shift+Arrow keys, or the floating bar Range toggle.',
+        'Selects a rectangular block of cells across rows and columns using Shift+Click, Shift+Arrow keys, or the icon-only Range button at the top-right of the table.',
     },
     {
       feature: 'Copy & Paste Across Sheets',
-      location: 'Floating Bar Copy/Paste or Ctrl+C / Ctrl+V',
+      location: 'Table Top-Right Icons / Ctrl+C & Ctrl+V',
       explanation:
-        'Copies single cells or multi-cell ranges including raw values, =formulas, sticky notes, and remarks so you can switch sheets and paste cleanly onto matching targets.',
+        'Copies single cells or ranges including raw values, =formulas, sticky notes, and remarks onto any sheet via the top-right Copy and Paste icons (Paste stays grayed out until copied and grays out again once pasted).',
     },
     {
       feature: 'Undo & Redo Controls',
@@ -1004,10 +1010,10 @@ export function downloadUserManualPdf(): {
         'Start any amount with an equals sign such as =1200+450 to compute arithmetic expressions automatically.',
     },
     {
-      feature: 'Edit Formula (fx)',
-      location: 'Active Cell Bar (Total to Balance)',
+      feature: 'Formula Edit (fx Edit)',
+      location: 'Active Cell Bar (Total, SALARY, BALANCE)',
       explanation:
-        'Opens a dedicated formula editor to review or customize calculations on summary rows safely.',
+        'Tap fx Edit when Total, SALARY, or BALANCE is selected under Monthly or Kinsenas to open the dedicated formula editor without crowding the action bar.',
     },
     {
       feature: 'Merge & Unmerge Cells',
@@ -1270,7 +1276,7 @@ export function downloadUserManualPdf(): {
     [
       'Step 5',
       'Copy/Paste, Customize, Undo & Merge',
-      'Copy single cells or multi-cell ranges (Ctrl+C or Copy) and switch sheets to Paste (Ctrl+V) values, =formulas, notes, and remarks, reorder bills smoothly, press Ctrl+Z / Ctrl+Y to undo or redo, rename any label under PAYMENTS, and merge or split cells.',
+      'Select cells or ranges (Shift+Click or the top-right Range icon), press Copy (Ctrl+C), switch sheets and tap the top-right Paste icon (Ctrl+V) to transfer values, =formulas, notes, and remarks (Paste automatically grays out after pasting), undo/redo via top-left arrows or Ctrl+Z / Ctrl+Y, rename categories, and merge cells.',
     ],
     [
       'Step 6',
@@ -1312,7 +1318,7 @@ export function downloadUserManualPdf(): {
 
   const tips: string[] = [
     '- Keep your expense rows updated and use the centered Remarks Filter bar or Settle Unset shortcut to verify every obligation before cutoff while Total, Salary, and Balance comparison remarks update automatically.',
-    '- Select any cell or Range (Shift+Click, Shift+Arrows, or Range button), press Ctrl+C / Copy, switch to any other sheet tab, and press Ctrl+V / Paste to copy values, =formulas, sticky notes, and remarks across sheets.',
+    '- Select any cell or range (Shift+Click, Shift+Arrows, or the top-right Range icon), click the top-right Copy icon (Ctrl+C), switch to any sheet tab, select a target cell, and click the top-right Paste icon (Ctrl+V); Paste automatically grays out once pasting completes.',
     '- Use the Undo/Redo arrows in the table title bar or press Ctrl+Z / Ctrl+Y to revert or reapply changes, alongside Arrow keys, Tab, and Enter/F2 for fast keyboard entry.',
     '- Rename any payment or savings row inline under PAYMENTS and PesoBudget updates that label across Summary, Charts, and Reports automatically.',
     '- When working offline on the public link, edits stay safely queued locally; upon reconnection, choose Upload & Sync Now so your offline edits replace older cloud data.',
