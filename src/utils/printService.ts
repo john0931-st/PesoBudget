@@ -161,8 +161,8 @@ export function downloadBudgetPdf(
       body: [
         [`Total Gross ${rl.salary}`, formatAsciiPHP(combined.salaryVal), 'Combined salary across sheets'],
         ['Total Bills / Expenses', formatAsciiPHP(Math.abs(combined.totalExpenses)), `House, utilities, loans & ${rl.lazada}`],
-        [`${rl.metrobank} ATM Cash`, formatAsciiPHP(combined.plannedMetrobank), 'Physical cash for bills'],
-        [`${rl.qr_ph} Digital Transfer`, formatAsciiPHP(combined.plannedQrPh), 'Digital/online payments'],
+        [rl.metrobank, formatAsciiPHP(combined.plannedMetrobank), 'Regular monthly & cutoff bills'],
+        [`${rl.qr_ph} & Online`, formatAsciiPHP(combined.plannedQrPh), 'Online shopping & digital orders'],
         [`${rl.mp2} Savings (Locked)`, formatAsciiPHP(Math.abs(combined.governmentSavings)), 'Long-term locked savings'],
         [`${rl.gotyme} Stash (Withdrawable)`, formatAsciiPHP(combined.gotymeVal), 'Personal liquid bank stash'],
         [`Net Ending ${rl.balance}`, formatAsciiPHP(combined.balanceVal), 'Total remaining surplus'],
@@ -226,12 +226,12 @@ export function downloadBudgetPdf(
   sheetsToExport.forEach((sheet, idx) => {
     if (idx > 0) doc.addPage('a4', 'landscape');
     const titleHeader = sheet.sheetTitle || `SALARY MONITORING ${sheet.year || ctx.currentYear}`;
-    const mbLbl = sheet.rows['metrobank']?.label || 'Metrobank';
+    const totLbl = sheet.rows['total']?.label || 'Total';
     const salLbl = sheet.rows['salary']?.label || 'Salary';
     const balLbl = sheet.rows['balance']?.label || 'Balance';
     drawHeader(
       `${sheet.name} — ${titleHeader}`,
-      `Generated: ${generatedDate} · ${mbLbl}: ${formatAsciiPHP(sheet.rows['metrobank']?.cutoff15th?.value || 0)} · ${salLbl}: ${formatAsciiPHP(sheet.rows['salary']?.cutoff15th?.value || 0)} · ${balLbl}: ${formatAsciiPHP(sheet.rows['balance']?.cutoff15th?.value || 0)}`
+      `Generated: ${generatedDate} · ${totLbl}: ${formatAsciiPHP(sheet.rows['total']?.cutoff15th?.value || 0)} · ${salLbl}: ${formatAsciiPHP(sheet.rows['salary']?.cutoff15th?.value || 0)} · ${balLbl}: ${formatAsciiPHP(sheet.rows['balance']?.cutoff15th?.value || 0)}`
     );
 
     const paymentsLabel = sheet.columnHeaders?.payments || 'PAYMENTS';
@@ -355,8 +355,8 @@ function buildPrintableHtmlDocument(
           <tbody>
             <tr><td><strong>Total Gross ${escapeHtml(rl.salary)}</strong></td><td class="num">${escapeHtml(formatHtmlPHP(combined.salaryVal))}</td><td>Combined salary across sheets</td></tr>
             <tr><td><strong>Total Bills / Expenses</strong></td><td class="num">${escapeHtml(formatHtmlPHP(Math.abs(combined.totalExpenses)))}</td><td>House, utilities, loans &amp; ${escapeHtml(rl.lazada)}</td></tr>
-            <tr><td><strong>${escapeHtml(rl.metrobank)} ATM Cash</strong></td><td class="num">${escapeHtml(formatHtmlPHP(combined.plannedMetrobank))}</td><td>Physical cash for bills</td></tr>
-            <tr><td><strong>${escapeHtml(rl.qr_ph)} Digital Transfer</strong></td><td class="num">${escapeHtml(formatHtmlPHP(combined.plannedQrPh))}</td><td>Digital payments</td></tr>
+            <tr><td><strong>${escapeHtml(rl.metrobank)}</strong></td><td class="num">${escapeHtml(formatHtmlPHP(combined.plannedMetrobank))}</td><td>Regular monthly &amp; cutoff bills</td></tr>
+            <tr><td><strong>${escapeHtml(rl.qr_ph)} &amp; Online</strong></td><td class="num">${escapeHtml(formatHtmlPHP(combined.plannedQrPh))}</td><td>Online shopping &amp; digital orders</td></tr>
             <tr><td><strong>${escapeHtml(rl.mp2)} (Locked)</strong></td><td class="num">${escapeHtml(formatHtmlPHP(Math.abs(combined.governmentSavings)))}</td><td>Long-term locked savings</td></tr>
             <tr><td><strong>${escapeHtml(rl.gotyme)} (Withdrawable)</strong></td><td class="num">${escapeHtml(formatHtmlPHP(combined.gotymeVal))}</td><td>Liquid personal reserve</td></tr>
             <tr class="highlight"><td><strong>Net Ending ${escapeHtml(rl.balance)}</strong></td><td class="num">${escapeHtml(formatHtmlPHP(combined.balanceVal))}</td><td>Remaining balance</td></tr>
@@ -457,9 +457,9 @@ function buildPrintableHtmlDocument(
                 <h1>${escapeHtml(sheet.name)} — ${escapeHtml(sheet.sheetTitle || `SALARY MONITORING ${sheet.year || ctx.currentYear}`)}</h1>
                 <p class="sub">
                   Generated: ${escapeHtml(generated)} ·
-                  ${escapeHtml(sheet.rows['metrobank']?.label || 'Metrobank')}: ${escapeHtml(formatHtmlPHP(sheet.rows['metrobank']?.cutoff15th?.value || 0))} ·
-                  ${escapeHtml(sheet.rows['salary']?.label || 'Salary')}: ${escapeHtml(formatHtmlPHP(sheet.rows['salary']?.cutoff15th?.value || 0))} ·
-                  ${escapeHtml(sheet.rows['balance']?.label || 'Balance')}: ${escapeHtml(formatHtmlPHP(sheet.rows['balance']?.cutoff15th?.value || 0))}
+                  ${escapeHtml(sheet.rows['total']?.label || 'Total')}: ${escapeHtml(formatHtmlPHP(sheet.rows['total']?.cutoff15th?.value || sheet.rows['total']?.monthly?.value || 0))} ·
+                  ${escapeHtml(sheet.rows['salary']?.label || 'Salary')}: ${escapeHtml(formatHtmlPHP(sheet.rows['salary']?.cutoff15th?.value || sheet.rows['salary']?.monthly?.value || 0))} ·
+                  ${escapeHtml(sheet.rows['balance']?.label || 'Balance')}: ${escapeHtml(formatHtmlPHP(sheet.rows['balance']?.cutoff15th?.value || sheet.rows['balance']?.monthly?.value || 0))}
                 </p>
               </div>
             </div>

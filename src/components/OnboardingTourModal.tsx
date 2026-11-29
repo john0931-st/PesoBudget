@@ -51,10 +51,10 @@ const TOUR_STEPS: TourStep[] = [
     badge: 'Welcome to PesoBudget',
     title: 'Dual-Cutoff Payroll & Budget Workspace',
     description:
-      'Built for Monthly and 15th Kinsenas pay cycles. Track physical cash obligations (Metrobank), digital transfers (QR PH), long-term locked savings (MP2), withdrawable savings (GoTyme / custom), and your live ending balance.',
+      'Built for Monthly and 15th Kinsenas pay cycles. Track household & utility bills, merged online orders (Lazada) and miscellaneous expenses (Others), long-term locked savings (MP2), withdrawable savings (GoTyme / custom), and your live ending balance.',
     highlights: [
       'Automatic formula flow: (SALARY - Total) - (MP2 + Withdrawable) = BALANCE',
-      'Keeps locked MP2 savings and withdrawable savings separated accurately',
+      'Total, SALARY & BALANCE remarks auto-compare against your previous sheet (Starting / Higher / Lower / Same)',
       'Dark mode enabled by default with instant Light/Dark toggle in the top bar',
     ],
     icon: Sparkles,
@@ -69,7 +69,7 @@ const TOUR_STEPS: TourStep[] = [
     highlights: [
       'Press Enter or F2 (or double-click) to edit amounts, labels, and column titles',
       'Press Ctrl+Z anytime to Undo edits and Ctrl+Y (or Cmd+Shift+Z) to Redo',
-      'Add custom rows, reorder bills, merge/unmerge cutoffs, and attach cell sticky notes',
+      'Add custom rows, reorder bills, merge/unmerge cutoffs (Lazada & Others come merged by default), and attach cell sticky notes',
     ],
     icon: Keyboard,
     accentClass: 'bg-sky-600 text-white',
@@ -82,7 +82,7 @@ const TOUR_STEPS: TourStep[] = [
       'Filter bills cleanly using the centered All, Settled, Deferred, and Unset chips above the table while summary totals stay visible below.',
     highlights: [
       'Use Settled when paid, Deferred to carry bills to next payroll, or Clear (—)',
-      'Tap "Settle Unset" to mark all unpaid cash bills with amounts as Settled in one click',
+      'Tap "Settle Unset" to mark all unpaid bills with amounts as Settled in one click',
       'Deferred bills automatically offer carryover when creating a Clean Default sheet',
     ],
     icon: Filter,

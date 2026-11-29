@@ -15,6 +15,7 @@ interface FormulaBarProps {
     currentInput: string;
     note?: string;
     isMerged?: boolean;
+    readOnly?: boolean;
   } | null;
   onInputChange: (newInput: string) => void;
   onOpenNote: () => void;
@@ -43,6 +44,7 @@ export const FormulaBar: React.FC<FormulaBarProps> = ({
   }
 
   const evalResult = evaluateFormulaInput(activeCell.currentInput);
+  const isReadOnly = Boolean(activeCell.readOnly);
 
   let columnLabel = activeCell.isMerged ? 'Merged' : activeCell.columnLabel || activeCell.column;
   if (!activeCell.isMerged) {
@@ -69,22 +71,36 @@ export const FormulaBar: React.FC<FormulaBarProps> = ({
       <div className="flex-1 relative">
         <input
           type="text"
+          readOnly={isReadOnly}
           value={activeCell.currentInput}
-          onChange={(e) => onInputChange(e.target.value)}
-          placeholder="Enter amount or formula (e.g. =100+100 or =1200+852+400)"
-          className="w-full bg-slate-50 dark:bg-slate-950 hover:bg-white dark:hover:bg-slate-950 focus:bg-white dark:focus:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 font-mono text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-600 dark:focus:ring-emerald-500 transition-colors"
+          onChange={(e) => {
+            if (!isReadOnly) onInputChange(e.target.value);
+          }}
+          placeholder={
+            isReadOnly
+              ? 'Auto-computed value'
+              : 'Enter amount or formula (e.g. =100+100 or =1200+852+400)'
+          }
+          className={`w-full border rounded-md px-3 py-1.5 font-mono text-xs sm:text-[13px] transition-colors ${
+            isReadOnly
+              ? 'bg-slate-100/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-default focus:outline-none pr-24'
+              : 'bg-slate-50 dark:bg-slate-950 hover:bg-white dark:hover:bg-slate-950 focus:bg-white dark:focus:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-600 dark:focus:ring-emerald-500'
+          }`}
         />
 
-        {/* Live Evaluated Badge if formula */}
-        {evalResult.isFormula && (
+        {isReadOnly ? (
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-700/80 px-2 py-0.5 rounded border border-slate-300/80 dark:border-slate-600">
+            <span>Auto</span>
+          </div>
+        ) : evalResult.isFormula ? (
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-xs font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
             <span>= {formatPHP(evalResult.value)}</span>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Formula syntax error warning if any */}
-      {!evalResult.isValid && activeCell.currentInput.startsWith('=') && (
+      {!isReadOnly && !evalResult.isValid && activeCell.currentInput.startsWith('=') && (
         <div className="flex items-center gap-1 text-rose-600 dark:text-rose-400 text-xs shrink-0 font-medium">
           <AlertCircle className="w-3.5 h-3.5" />
           <span>{evalResult.errorMessage || 'Invalid formula'}</span>

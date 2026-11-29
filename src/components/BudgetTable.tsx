@@ -4,7 +4,7 @@
  * Features:
  * - One-Tap modern cell action popover (Edit Value, Delete Value, Add Note, Remove Note) - zero long-press.
  * - Explicit, permanently visible indication and buttons to add new Loans or custom Payment items.
- * - Metrobank auto-sum, QR PH manual input, Total auto-sum, Salary carry-over, Balance formula.
+ * - Direct Total expense auto-sum, Salary carry-over, Balance formula, and automatic comparison remarks.
  * - Editable spreadsheet title and payment row labels.
  * 
  * Zero personal information. Every function and section is thoroughly documented.
@@ -51,6 +51,9 @@ import {
   CheckCheck,
   Undo2,
   Redo2,
+  TrendingUp,
+  TrendingDown,
+  Minus,
 } from 'lucide-react';
 
 interface BudgetTableProps {
@@ -287,6 +290,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
           symbolFont: hasManyCols ? 'text-[9px] leading-tight' : 'text-[10px] leading-tight',
           remarksFont: hasManyCols ? 'text-[9.5px] leading-tight' : 'text-[10.5px] leading-tight',
           remarksPad: 'px-1.5 py-0.5',
+          comparisonRemarkFont: 'text-[8px] leading-[1.05]',
+          comparisonRemarkPad: 'py-0.5 px-1',
           cellPad: 'py-1.5 px-1',
           thPad: 'py-2 px-1',
           paymentWrap: 'break-words line-clamp-2',
@@ -307,6 +312,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
           symbolFont: hasManyCols ? 'text-[10px] leading-tight' : 'text-[11px] leading-tight',
           remarksFont: hasManyCols ? 'text-[10.5px] leading-tight' : 'text-[11px] leading-tight',
           remarksPad: 'px-2 py-0.5',
+          comparisonRemarkFont: 'text-[8.5px] leading-[1.08]',
+          comparisonRemarkPad: 'py-0.5 px-1.5',
           cellPad: 'py-1.5 px-1.5',
           thPad: 'py-2 px-1.5',
           paymentWrap: 'break-words line-clamp-2',
@@ -323,6 +330,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
           symbolFont: hasManyCols ? 'text-[11.5px] leading-snug' : 'text-xs leading-snug',
           remarksFont: hasManyCols ? 'text-[11.5px] leading-snug' : 'text-xs leading-snug',
           remarksPad: 'px-2.5 py-0.5',
+          comparisonRemarkFont: 'text-[9.5px] leading-[1.1]',
+          comparisonRemarkPad: 'py-0.5 px-2.5',
           cellPad: shortVp ? 'py-1.5 px-2.5' : 'py-2 px-2.5',
           thPad: 'py-2.5 px-2.5',
           paymentWrap: 'truncate',
@@ -337,6 +346,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
           symbolFont: hasManyCols ? 'text-[13px] leading-snug' : 'text-sm leading-snug',
           remarksFont: 'text-[13.5px] leading-snug',
           remarksPad: 'px-3 py-0.5',
+          comparisonRemarkFont: shortVp ? 'text-[10.5px] leading-[1.1]' : 'text-[11px] leading-[1.12]',
+          comparisonRemarkPad: 'py-0.5 px-4',
           cellPad: shortVp ? 'py-2 px-4' : 'py-2.5 px-4',
           thPad: 'py-3 px-4',
           paymentWrap: 'truncate',
@@ -352,6 +363,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
           symbolFont: hasManyCols ? 'text-xs leading-snug' : 'text-[13px] leading-snug',
           remarksFont: 'text-[13px] leading-snug',
           remarksPad: 'px-2.5 py-0.5',
+          comparisonRemarkFont: shortVp ? 'text-[9.5px] leading-[1.08]' : 'text-[10px] leading-[1.1]',
+          comparisonRemarkPad: 'py-0.5 px-3',
           cellPad: shortVp ? 'py-1.5 px-3' : 'py-2 px-3',
           thPad: 'py-2.5 px-3',
           paymentWrap: 'truncate',
@@ -367,7 +380,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
     currentRemarks: string;
   } | null>(null);
 
-  // Dedicated Formula Editor Modal for rows from QR PH to Balance
+  // Dedicated Formula Editor Modal for summary rows from Total to Balance
   const [formulaModalTarget, setFormulaModalTarget] = useState<{
     rowId: RowId;
     rowLabel: string;
@@ -430,10 +443,18 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
     let rawInput = '';
     let noteText = '';
     if (column === 'monthly') {
-      rawInput = row.monthly?.rawInput || '';
+      const isAutoRow = ['total', 'balance'].includes(rowId);
+      rawInput =
+        isAutoRow && !row.monthly?.rawInput?.startsWith('=') && row.monthly?.formula
+          ? row.monthly.formula
+          : row.monthly?.rawInput || '';
       noteText = row.monthly?.note || '';
     } else if (column === 'cutoff15th') {
-      rawInput = row.cutoff15th?.rawInput || '';
+      const isAutoRow = ['total', 'balance'].includes(rowId);
+      rawInput =
+        isAutoRow && !row.cutoff15th?.rawInput?.startsWith('=') && row.cutoff15th?.formula
+          ? row.cutoff15th.formula
+          : row.cutoff15th?.rawInput || '';
       noteText = row.cutoff15th?.note || '';
     } else if (column === 'payments') {
       rawInput = row.label;
@@ -446,12 +467,16 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
       noteText = row.customCells?.[column]?.note || '';
     }
 
+    const isAutoComparisonRemarks =
+      column === 'remarks' && ['total', 'salary', 'balance'].includes(rowId);
+
     const isReadOnly =
-      column === 'monthly'
+      isAutoComparisonRemarks ||
+      (column === 'monthly'
         ? Boolean(row.readOnlyMonthly)
         : column === 'cutoff15th'
         ? Boolean(row.readOnly15th)
-        : false;
+        : false);
 
     return { rawInput, noteText, isReadOnly };
   };
@@ -508,7 +533,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
     row: BudgetRowState
   ) => {
     // If clicking Remarks on any unmerged non-summary row, open sleek modern 3-option popover
-    const isSummaryRemarks = ['metrobank', 'total', 'salary', 'balance'].includes(rowId);
+    const isSummaryRemarks = ['total', 'salary', 'balance'].includes(rowId);
     if (column === 'remarks' && !isSummaryRemarks) {
       onSelectCell(null as any, null as any, '', '');
       setRemarksPopupTarget({
@@ -615,7 +640,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   };
 
   const coreNonExpenseSet = useMemo(
-    () => new Set<string>(['qr_ph', 'metrobank', 'total', 'salary', 'balance', 'mp2', 'gotyme']),
+    () => new Set<string>(['total', 'salary', 'balance', 'mp2', 'gotyme']),
     []
   );
 
@@ -821,7 +846,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
           setEditingLabelText(currentRow.label);
         } else if (
           activeCell.column === 'remarks' &&
-          !['metrobank', 'total', 'salary', 'balance'].includes(activeCell.rowId)
+          !['total', 'salary', 'balance'].includes(activeCell.rowId)
         ) {
           onSelectCell(null as any, null as any, '', '');
           setRemarksPopupTarget({
@@ -839,7 +864,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
           if (!meta.isReadOnly) {
             setEditingCell({ rowId: activeCell.rowId, column: activeCell.column });
           } else if (
-            ['qr_ph', 'metrobank', 'total', 'salary', 'balance'].includes(activeCell.rowId) &&
+            ['total', 'salary', 'balance'].includes(activeCell.rowId) &&
             (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th')
           ) {
             setFormulaModalTarget({
@@ -917,43 +942,76 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   };
 
   /**
-   * Helper to render currency remarks without duplicate symbols
-   * Ensures exactly ONE currency symbol on the left, and the numeric value on the right
+   * Renders automatic, read-only chronological comparison remarks for Total, Salary, and Balance.
    */
-  const renderRemarksCurrency = (remarksVal: string | undefined) => {
-    const zeroStr = currency.decimals > 0 ? `0.${'0'.repeat(currency.decimals)}` : '0';
-    if (!remarksVal || remarksVal === '—' || remarksVal === '') {
-      return (
-        <div className="flex items-center justify-between gap-0.5 w-full px-0.5 sm:px-1 opacity-60 min-w-0">
-          <span className={`font-sans ${adaptive.symbolFont} select-none shrink-0 font-medium`}>
-            {currency.symbol}
-          </span>
-          <span className={`font-mono tabular-nums tracking-tight font-semibold text-right flex-1 truncate ${adaptive.numFont}`}>
-            {zeroStr}
-          </span>
-        </div>
-      );
+  const renderComparisonRemark = (rowId: RowId, remarksVal: string | undefined) => {
+    const label = (remarksVal || '').trim() || (
+      rowId === 'total'
+        ? 'Starting Total'
+        : rowId === 'salary'
+        ? 'Starting Salary'
+        : 'Starting Balance'
+    );
+    const lower = label.toLowerCase();
+
+    let toneClass = 'text-slate-700 dark:text-slate-200';
+    let iconEl: React.ReactNode = <Minus className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0 opacity-75" />;
+    let hint = 'Auto-compared against your previous sheet';
+
+    if (lower.startsWith('starting')) {
+      toneClass =
+        rowId === 'total'
+          ? 'text-sky-900 dark:text-sky-200'
+          : rowId === 'salary'
+          ? 'text-violet-900 dark:text-violet-200'
+          : 'text-emerald-900 dark:text-emerald-200';
+      iconEl = <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0 opacity-85" />;
+      hint = 'Initial sheet — no previous sheet to compare yet';
+    } else if (lower.startsWith('higher')) {
+      if (rowId === 'total') {
+        toneClass = 'text-rose-700 dark:text-rose-300';
+        hint = 'Expenses are higher than your previous sheet';
+      } else {
+        toneClass = 'text-emerald-700 dark:text-emerald-300';
+        hint = `${rowId === 'salary' ? 'Salary' : 'Balance'} is higher than your previous sheet`;
+      }
+      iconEl = <TrendingUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0 stroke-[2.3]" />;
+    } else if (lower.startsWith('lower')) {
+      if (rowId === 'total') {
+        toneClass = 'text-emerald-700 dark:text-emerald-300';
+        hint = 'Expenses are lower than your previous sheet';
+      } else {
+        toneClass = 'text-rose-700 dark:text-rose-300';
+        hint = `${rowId === 'salary' ? 'Salary' : 'Balance'} is lower than your previous sheet`;
+      }
+      iconEl = <TrendingDown className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0 stroke-[2.3]" />;
+    } else if (lower.startsWith('same')) {
+      toneClass = 'text-slate-600 dark:text-slate-300';
+      hint = 'Same amount as your previous sheet';
     }
 
-    const cleaned = stripCurrencySymbols(remarksVal);
-    const isNegative = cleaned.startsWith('-') || cleaned.startsWith('(');
-    const absCleaned = cleaned.replace(/[-()]/g, '').trim();
-    const numVal = parseFloat(absCleaned.replace(/,/g, ''));
-
-    const formatted = isNaN(numVal)
-      ? absCleaned || zeroStr
-      : numVal.toLocaleString(currency.locale, {
-          minimumFractionDigits: currency.decimals,
-          maximumFractionDigits: currency.decimals,
-        });
+    const words = label.split(/\s+/);
+    const line1 = words[0] || label;
+    const line2 =
+      words.length > 1
+        ? words.slice(1).join(' ')
+        : rowId === 'total'
+        ? 'Expenses'
+        : rowId === 'salary'
+        ? 'Salary'
+        : 'Balance';
 
     return (
-      <div className="flex items-center justify-between gap-0.5 w-full px-0.5 sm:px-1 min-w-0">
-        <span className={`font-sans ${adaptive.symbolFont} select-none shrink-0 font-medium opacity-90`}>
-          {currency.symbol}
+      <div
+        className={`inline-flex flex-col items-center justify-center text-center max-w-full ${adaptive.comparisonRemarkFont} ${toneClass}`}
+        title={`${label} — ${hint}`}
+      >
+        <span className="inline-flex items-center justify-center gap-0.5 font-bold tracking-tight max-w-full truncate">
+          {iconEl}
+          <span className="truncate">{line1}</span>
         </span>
-        <span className={`font-mono tabular-nums tracking-tight font-semibold text-right flex-1 truncate ${adaptive.numFont}`}>
-          {isNegative ? `-${formatted}` : formatted}
+        <span className="font-semibold tracking-tight opacity-90 max-w-full truncate">
+          {line2}
         </span>
       </div>
     );
@@ -1449,15 +1507,13 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                 const row = rows[rowId];
                 if (!row) return null;
 
-                const isQrPh = rowId === 'qr_ph';
                 const isTotal = rowId === 'total';
                 const isSalary = rowId === 'salary';
                 const isBalance = rowId === 'balance';
                 const isMp2 = rowId === 'mp2';
                 const isGotyme = rowId === 'gotyme';
-                const isMetrobank = rowId === 'metrobank';
                 const isSpecialFillRow =
-                  isQrPh || isMetrobank || isTotal || isSalary || isBalance || isMp2 || isGotyme;
+                  isTotal || isSalary || isBalance || isMp2 || isGotyme;
                 const isLoanRow = rowId === 'loan' || rowId.startsWith('loan_');
 
                 const isNegativeBalance =
@@ -1469,15 +1525,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                   'bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/70';
                 let labelTextClass = 'text-slate-900 dark:text-slate-100';
 
-                if (isQrPh) {
-                  rowBgClass =
-                    'bg-indigo-50/90 hover:bg-indigo-100/80 dark:bg-indigo-950/55 dark:hover:bg-indigo-900/60 text-indigo-950 dark:text-indigo-100 font-semibold';
-                  labelTextClass = 'text-indigo-950 dark:text-indigo-100 font-semibold';
-                } else if (isMetrobank) {
-                  rowBgClass =
-                    'bg-slate-100/95 hover:bg-slate-200/75 dark:bg-slate-800/90 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold';
-                  labelTextClass = 'text-slate-900 dark:text-slate-100 font-semibold';
-                } else if (isTotal) {
+                if (isTotal) {
                   rowBgClass =
                     'bg-sky-100/95 hover:bg-sky-200/75 dark:bg-sky-900/60 dark:hover:bg-sky-900/75 text-sky-950 dark:text-sky-100 font-bold';
                   labelTextClass = 'text-sky-950 dark:text-sky-100 font-bold';
@@ -1608,7 +1656,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                         setDragOverState(null);
                       }}
                       className={`border-b border-slate-200/85 dark:border-slate-800/85 last:border-b-0 ${
-                        isTotal || isMetrobank ? 'border-t border-t-slate-300/85 dark:border-t-slate-600/85' : ''
+                        isTotal ? 'border-t border-t-slate-300/85 dark:border-t-slate-600/85' : ''
                       } transition-colors duration-150 ${rowBgClass} ${
                         isDraggingThisRow ? 'opacity-45 bg-emerald-50/40 dark:bg-emerald-950/30' : ''
                       } ${isDragOverAbove ? 'shadow-[inset_0_3px_0_0_#10b981]' : ''} ${
@@ -1761,7 +1809,11 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                               onDoubleClick={() =>
                                 handleMergedCellDoubleClick(rowId, row, primaryCol)
                               }
-                              className={`${adaptive.cellPad} ${
+                              className={`${
+                                primaryCol === 'remarks' && ['total', 'salary', 'balance'].includes(rowId)
+                                  ? adaptive.comparisonRemarkPad
+                                  : adaptive.cellPad
+                              } ${
                                 mergedEndIsLast ? '' : 'border-r border-slate-200/80 dark:border-slate-800/85'
                               } align-middle relative cursor-pointer select-none overflow-hidden ${
                                 isPrimaryCurrency ? 'text-right font-medium' : 'text-center font-medium'
@@ -1779,11 +1831,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                   <input
                                     type="text"
                                     autoFocus
-                                    defaultValue={
-                                      primaryCol === 'remarks' && rowId === 'metrobank'
-                                        ? stripCurrencySymbols(row.remarks || '')
-                                        : primaryMeta.rawInput
-                                    }
+                                    defaultValue={primaryMeta.rawInput}
                                     placeholder={isPrimaryCurrency ? '0.00' : 'Enter value'}
                                     onBlur={(e) => {
                                       if (skipNextBlurRef.current) {
@@ -1793,12 +1841,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                       if (primaryCol === 'monthly' || primaryCol === 'cutoff15th') {
                                         onUpdateCellInput(rowId, primaryCol, e.target.value);
                                       } else if (primaryCol === 'remarks') {
-                                        onUpdateRemarks(
-                                          rowId,
-                                          rowId === 'metrobank'
-                                            ? stripCurrencySymbols(e.target.value)
-                                            : e.target.value
-                                        );
+                                        onUpdateRemarks(rowId, e.target.value);
                                       } else if (customPrimaryCol) {
                                         onUpdateCustomCellInput?.(
                                           rowId,
@@ -1814,10 +1857,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                         if (primaryCol === 'monthly' || primaryCol === 'cutoff15th') {
                                           onUpdateCellInput(rowId, primaryCol, val);
                                         } else if (primaryCol === 'remarks') {
-                                          onUpdateRemarks(
-                                            rowId,
-                                            rowId === 'metrobank' ? stripCurrencySymbols(val) : val
-                                          );
+                                          onUpdateRemarks(rowId, val);
                                         } else if (customPrimaryCol) {
                                           onUpdateCustomCellInput?.(
                                             rowId,
@@ -1846,8 +1886,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                   rowId
                                 )
                               ) : primaryCol === 'remarks' ? (
-                                ['metrobank', 'total', 'salary', 'balance'].includes(rowId) ? (
-                                  renderRemarksCurrency(row.remarks)
+                                ['total', 'salary', 'balance'].includes(rowId) ? (
+                                  renderComparisonRemark(rowId, row.remarks)
                                 ) : row.remarks === 'OK' || row.remarks === 'Settled' ? (
                                   <span className={`inline-flex items-center justify-center gap-1 ${adaptive.remarksFont} font-semibold text-emerald-700 dark:text-emerald-300 tracking-tight max-w-full truncate`}>
                                     <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 stroke-[2.5]" />
@@ -1995,13 +2035,17 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                 rowId === firstCoachExpenseRowId ? 'coach-cell-remarks-status' : undefined
                               }
                               onClick={() => handleCellClick(rowId, 'remarks', row)}
-                              className={`${adaptive.cellPad} ${borderRightClass} align-middle text-center relative overflow-hidden ${getSelectedCellClass(
+                              className={`${
+                                ['total', 'salary', 'balance'].includes(rowId)
+                                  ? adaptive.comparisonRemarkPad
+                                  : adaptive.cellPad
+                              } ${borderRightClass} align-middle text-center relative overflow-hidden ${getSelectedCellClass(
                                 isSelectedRemarks
                               )}`}
                             >
                               {renderModernNoteIndicator(row.remarksNote, rowId, 'remarks', `${row.label} (Remarks)`)}
 
-                              {!['metrobank', 'total', 'salary', 'balance'].includes(rowId) && (
+                              {!['total', 'salary', 'balance'].includes(rowId) && (
                                 <div
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -2039,51 +2083,9 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                 </div>
                               )}
 
-                              {rowId === 'metrobank' && (
-                                <div className="w-full min-w-0">
-                                  {isEditingRemarks ? (
-                                    <div className={`flex items-center justify-between gap-0.5 w-full bg-white dark:bg-slate-950 border border-emerald-600 dark:border-emerald-400 rounded-md ${adaptive.editPad} shadow-2xs`}>
-                                      <span className={`font-sans ${adaptive.symbolFont} text-slate-500 dark:text-slate-400 select-none shrink-0 font-medium`}>{currencySymbolClean}</span>
-                                      <input
-                                        type="text"
-                                        autoFocus
-                                        defaultValue={stripCurrencySymbols(row.remarks || '')}
-                                        placeholder="0.00"
-                                        onBlur={(e) => {
-                                          if (skipNextBlurRef.current) {
-                                            skipNextBlurRef.current = false;
-                                            return;
-                                          }
-                                          onUpdateRemarks(rowId, stripCurrencySymbols(e.target.value));
-                                          setEditingCell(null);
-                                        }}
-                                        onKeyDown={(e) =>
-                                          handleKeyDown(e, rowId, 'remarks', (val) =>
-                                            onUpdateRemarks(rowId, stripCurrencySymbols(val))
-                                          )
-                                        }
-                                        className={`w-full text-right bg-transparent text-slate-900 dark:text-slate-100 font-mono tabular-nums ${adaptive.numFont} focus:outline-none`}
-                                      />
-                                    </div>
-                                  ) : (
-                                    <div
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onSelectCell(null as any, null as any, '', '');
-                                        setEditingCell({ rowId, column: 'remarks' });
-                                      }}
-                                      className="w-full cursor-text py-0.5 min-w-0"
-                                      title="Click to input actual withdrawn money"
-                                    >
-                                      {renderRemarksCurrency(row.remarks)}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-
                               {['total', 'salary', 'balance'].includes(rowId) && (
-                                <div className="w-full min-w-0">
-                                  {renderRemarksCurrency(row.remarks)}
+                                <div className="w-full min-w-0 flex items-center justify-center select-none">
+                                  {renderComparisonRemark(rowId, row.remarks)}
                                 </div>
                               )}
                             </td>
@@ -2190,8 +2192,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
 
             return (
               <>
-                {/* Title box: Hidden for formula rows (qr_ph, metrobank, total, salary, balance) on monthly/cutoff15th */}
-                {(!['qr_ph', 'metrobank', 'total', 'salary', 'balance'].includes(activeCell.rowId) ||
+                {/* Title box: Hidden for formula rows (total, salary, balance) on monthly/cutoff15th */}
+                {(!['total', 'salary', 'balance'].includes(activeCell.rowId) ||
                   Boolean(customColMap[activeCell.column]) ||
                   Boolean(activeMergeMatch)) && (
                   <div className="flex items-center gap-1.5 max-w-[170px] sm:max-w-[230px] lg:max-w-[300px] truncate pr-2 border-r border-slate-700 dark:border-slate-600">
@@ -2218,8 +2220,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                   </div>
                 )}
 
-                {/* Edit Formula button for rows from QR PH to Balance */}
-                {['qr_ph', 'metrobank', 'total', 'salary', 'balance'].includes(activeCell.rowId) &&
+                {/* Edit Formula button for Total, Salary, and Balance */}
+                {['total', 'salary', 'balance'].includes(activeCell.rowId) &&
                   (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') && (
                     <button
                       type="button"
@@ -2253,108 +2255,136 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                     </button>
                   )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeCell.column === 'payments') {
-                      setEditingLabelRowId(activeCell.rowId as RowId);
-                      setEditingLabelText(activeCell.currentInput || activeCell.rowLabel);
-                    } else {
-                      setEditingCell({
-                        rowId: activeCell.rowId as RowId,
-                        column: activeCell.column,
-                      });
-                    }
-                  }}
-                  className="flex items-center gap-1 px-2.5 py-1 bg-white/15 hover:bg-white/25 active:bg-white/35 rounded-full font-semibold transition-colors cursor-pointer text-white text-[11px] sm:text-xs lg:text-sm shrink-0"
-                  title="Edit Cell"
-                >
-                  <Edit2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400" />
-                  <span>Edit</span>
-                </button>
+                {(() => {
+                  const activeRowObj = rows[activeCell.rowId];
+                  const activeMeta = activeRowObj
+                    ? getCellMeta(activeCell.rowId, activeCell.column, activeRowObj)
+                    : null;
+                  const isReadOnlyCell = Boolean(activeMeta?.isReadOnly);
+                  const isFormulaAmountCol =
+                    ['total', 'balance'].includes(activeCell.rowId) &&
+                    (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th');
+                  const rawCellInput =
+                    activeCell.column === 'monthly'
+                      ? activeRowObj?.monthly?.rawInput
+                      : activeCell.column === 'cutoff15th'
+                      ? activeRowObj?.cutoff15th?.rawInput
+                      : activeCell.currentInput;
+                  const canClearCell =
+                    !isReadOnlyCell &&
+                    activeCell.column !== 'payments' &&
+                    Boolean(activeCell.currentInput) &&
+                    (!isFormulaAmountCol || Boolean(rawCellInput?.startsWith('=')));
 
-                {/* Merge / Unmerge Controls */}
-                {activeMergeMatch && onUnmergeRowCells && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUnmergeRowCells(activeCell.rowId as RowId, activeCell.column);
-                    }}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                    title={`Unmerge ${activeMergeMatch.columns.map(getColumnDisplayLabel).join(' + ')}`}
-                  >
-                    <Split className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-300" />
-                    <span>Unmerge</span>
-                  </button>
-                )}
-
-                {canMergeActiveCol && onMergeRowCells && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      openMergeModalForRow(activeCell.rowId as RowId, activeCell.column);
-                    }}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                    title="Choose where to merge cells on this row"
-                  >
-                    <Combine className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
-                    <span>{activeMergeMatch ? 'Where' : 'Merge'}</span>
-                  </button>
-                )}
-
-                {onReorderRows && (() => {
-                  const activeRowIndex = effectiveRowOrder.indexOf(activeCell.rowId);
-                  if (activeRowIndex === -1) return null;
                   return (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={activeRowIndex === 0}
-                        onClick={() => handleMoveRow(activeRowIndex, activeRowIndex - 1)}
-                        className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
-                        title="Move Row Up"
-                        aria-label="Move Row Up"
-                      >
-                        <ArrowUp className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={activeRowIndex === effectiveRowOrder.length - 1}
-                        onClick={() => handleMoveRow(activeRowIndex, activeRowIndex + 1)}
-                        className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
-                        title="Move Row Down"
-                        aria-label="Move Row Down"
-                      >
-                        <ArrowDown className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-                      </button>
-                    </div>
+                    <>
+                      {!isReadOnlyCell && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeCell.column === 'payments') {
+                              setEditingLabelRowId(activeCell.rowId as RowId);
+                              setEditingLabelText(activeCell.currentInput || activeCell.rowLabel);
+                            } else {
+                              setEditingCell({
+                                rowId: activeCell.rowId as RowId,
+                                column: activeCell.column,
+                              });
+                            }
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 bg-white/15 hover:bg-white/25 active:bg-white/35 rounded-full font-semibold transition-colors cursor-pointer text-white text-[11px] sm:text-xs lg:text-sm shrink-0"
+                          title="Edit Cell"
+                        >
+                          <Edit2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400" />
+                          <span>Edit</span>
+                        </button>
+                      )}
+
+                      {/* Merge / Unmerge Controls */}
+                      {activeMergeMatch && onUnmergeRowCells && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUnmergeRowCells(activeCell.rowId as RowId, activeCell.column);
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                          title={`Unmerge ${activeMergeMatch.columns.map(getColumnDisplayLabel).join(' + ')}`}
+                        >
+                          <Split className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-300" />
+                          <span>Unmerge</span>
+                        </button>
+                      )}
+
+                      {canMergeActiveCol && onMergeRowCells && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openMergeModalForRow(activeCell.rowId as RowId, activeCell.column);
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                          title="Choose where to merge cells on this row"
+                        >
+                          <Combine className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
+                          <span>{activeMergeMatch ? 'Where' : 'Merge'}</span>
+                        </button>
+                      )}
+
+                      {onReorderRows && (() => {
+                        const activeRowIndex = effectiveRowOrder.indexOf(activeCell.rowId);
+                        if (activeRowIndex === -1) return null;
+                        return (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={activeRowIndex === 0}
+                              onClick={() => handleMoveRow(activeRowIndex, activeRowIndex - 1)}
+                              className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
+                              title="Move Row Up"
+                              aria-label="Move Row Up"
+                            >
+                              <ArrowUp className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={activeRowIndex === effectiveRowOrder.length - 1}
+                              onClick={() => handleMoveRow(activeRowIndex, activeRowIndex + 1)}
+                              className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
+                              title="Move Row Down"
+                              aria-label="Move Row Down"
+                            >
+                              <ArrowDown className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })()}
+
+                      {canClearCell && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') {
+                              onUpdateCellInput(activeCell.rowId as RowId, activeCell.column, '');
+                            } else if (activeCell.column === 'remarks') {
+                              onUpdateRemarks(activeCell.rowId as RowId, '');
+                            } else if (customColMap[activeCell.column]) {
+                              onUpdateCustomCellInput?.(
+                                activeCell.rowId as RowId,
+                                activeCell.column,
+                                '',
+                                customColMap[activeCell.column].type
+                              );
+                            }
+                          }}
+                          className="flex items-center gap-1 px-2 py-1 text-rose-300 hover:bg-rose-950/50 active:bg-rose-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                          title={isFormulaAmountCol ? 'Reset to Auto Formula' : 'Clear Value'}
+                        >
+                          <Trash2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-rose-400" />
+                          <span className="hidden sm:inline">{isFormulaAmountCol ? 'Auto' : 'Clear'}</span>
+                        </button>
+                      )}
+                    </>
                   );
                 })()}
-
-                {activeCell.column !== 'payments' && activeCell.currentInput && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') {
-                        onUpdateCellInput(activeCell.rowId as RowId, activeCell.column, '');
-                      } else if (activeCell.column === 'remarks') {
-                        onUpdateRemarks(activeCell.rowId as RowId, '');
-                      } else if (customColMap[activeCell.column]) {
-                        onUpdateCustomCellInput?.(
-                          activeCell.rowId as RowId,
-                          activeCell.column,
-                          '',
-                          customColMap[activeCell.column].type
-                        );
-                      }
-                    }}
-                    className="flex items-center gap-1 px-2 py-1 text-rose-300 hover:bg-rose-950/50 active:bg-rose-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                    title="Clear Value"
-                  >
-                    <Trash2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-rose-400" />
-                    <span className="hidden sm:inline">Clear</span>
-                  </button>
-                )}
 
                 <button
                   type="button"
@@ -2508,9 +2538,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                 onClick={() => {
                   setPaymentMenuOpen(false);
                   const defaultIdx =
-                    effectiveRowOrder.indexOf('qr_ph') !== -1
-                      ? effectiveRowOrder.indexOf('qr_ph')
-                      : effectiveRowOrder.indexOf('total') !== -1
+                    effectiveRowOrder.indexOf('total') !== -1
                       ? effectiveRowOrder.indexOf('total')
                       : effectiveRowOrder.length;
                   setNewItemInsertIndex(defaultIdx);
@@ -2711,7 +2739,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
               </div>
 
               <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded border border-slate-200 dark:border-slate-700 leading-relaxed">
-                Items added under Payments are automatically computed into Metrobank and Total expense summaries.
+                Items added under Payments are automatically summed into the Total expense summary.
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -2735,7 +2763,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
         </div>
       )}
 
-      {/* MODAL 2: REMOVE ITEMS UNDER PAYMENT (EXCLUDING qr_ph, metrobank, total, salary, balance) */}
+      {/* MODAL 2: REMOVE ITEMS UNDER PAYMENT (EXCLUDING total, salary, balance, mp2, gotyme) */}
       {isRemoveModalOpen && (
         <div
           onClick={() => {
@@ -2754,7 +2782,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                 <div>
                   <h3 className="text-sm lg:text-base font-bold">Remove Payment Line Items</h3>
                   <p className="text-[10px] lg:text-xs text-rose-200">
-                    Excludes QR PH, Metrobank, Total, Salary, Balance, MP2, and GoTyme
+                    Excludes Total, Salary, Balance, MP2, and GoTyme
                   </p>
                 </div>
               </div>
@@ -2786,8 +2814,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
               </div>
 
               {(() => {
-                // Exclude QR PH, Metrobank, Total, Salary, Balance, MP2, and GoTyme
-                const EXCLUDED_IDS = ['qr_ph', 'metrobank', 'total', 'salary', 'balance', 'mp2', 'gotyme'];
+                // Exclude Total, Salary, Balance, MP2, and GoTyme
+                const EXCLUDED_IDS = ['total', 'salary', 'balance', 'mp2', 'gotyme'];
                 const removableRows = effectiveRowOrder
                   .filter((id) => !EXCLUDED_IDS.includes(id))
                   .map((id) => ({
@@ -3629,7 +3657,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
         </div>
       )}
 
-      {/* Dedicated Formula Editor Modal for rows from QR PH to Balance */}
+      {/* Dedicated Formula Editor Modal for summary rows from Total to Balance */}
       {formulaModalTarget && (
         <EditFormulaModal
           isOpen={Boolean(formulaModalTarget)}

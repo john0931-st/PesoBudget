@@ -1,5 +1,9 @@
 import { MonthData, RowId } from '../types/budget';
-import { recalculateMonthData } from './computation';
+import {
+  recalculateMonthData,
+  recalculateWorkbookMonths,
+  stripObsoleteSummaryRows,
+} from './computation';
 
 const STORAGE_KEY = 'pesobudget_months_v3';
 const ACTIVE_MONTH_KEY = 'pesobudget_active_month_v3';
@@ -47,8 +51,6 @@ export const INITIAL_ROW_ORDER: RowId[] = [
   'mobile_load',
   'others',
   'lazada',
-  'qr_ph',
-  'metrobank',
   'total',
   'salary',
   'balance',
@@ -124,27 +126,14 @@ export const ROW_CONFIG: Record<
   },
   lazada: {
     label: 'Lazada',
-    description: 'Online shopping bill (paid via QR PH digital payment)',
+    description: 'Online shopping bill',
     rowType: 'expense',
     isAutoMetrobank: false,
     remarksType: 'dropdown',
   },
-  qr_ph: {
-    label: 'QR PH',
-    description: 'Digital payment method for Lazada (not an expense)',
-    rowType: 'digital_payment',
-    isAutoMetrobank: false,
-    remarksType: 'dropdown',
-  },
-  metrobank: {
-    label: 'METROBANK',
-    description: 'Withdrawn money (ATM cash for House, Loan, Water, Electricity, Gas, Meal, Load, Others)',
-    rowType: 'bank_subtotal',
-    remarksType: 'manual_numeric',
-  },
   total: {
     label: 'TOTAL',
-    description: 'Auto-computed sum of QR PH (digital payment) + METROBANK (withdrawn cash)',
+    description: 'Auto-computed sum of all expense items',
     rowType: 'grand_total',
     remarksType: 'auto',
   },
@@ -251,7 +240,7 @@ export function createDefaultMonth(id = '2026-10', name = 'October 2026'): Month
       others: {
         id: 'others',
         label: 'Others',
-        monthly: { value: 0, rawInput: '' },
+        monthly: { value: 800, rawInput: '=500+300', formula: '=500+300' },
         cutoff15th: { value: 800, rawInput: '=500+300', formula: '=500+300' },
         remarks: 'OK',
         rowType: 'expense',
@@ -260,34 +249,16 @@ export function createDefaultMonth(id = '2026-10', name = 'October 2026'): Month
         id: 'lazada',
         label: 'Lazada',
         monthly: { value: 750, rawInput: '750' },
-        cutoff15th: { value: 0, rawInput: '' },
-        remarks: 'OK',
-        rowType: 'expense',
-      },
-      qr_ph: {
-        id: 'qr_ph',
-        label: 'QR PH',
-        monthly: { value: 0, rawInput: '' },
         cutoff15th: { value: 750, rawInput: '750' },
         remarks: 'OK',
-        rowType: 'digital_payment',
-      },
-      metrobank: {
-        id: 'metrobank',
-        label: 'METROBANK',
-        monthly: { value: 0, rawInput: '0' },
-        cutoff15th: { value: 8650, rawInput: '8650' },
-        remarks: '8650.00',
-        rowType: 'bank_subtotal',
-        readOnlyMonthly: true,
-        readOnly15th: true,
+        rowType: 'expense',
       },
       total: {
         id: 'total',
         label: 'TOTAL',
         monthly: { value: 0, rawInput: '0' },
         cutoff15th: { value: 9400, rawInput: '9400' },
-        remarks: '₱ 9,400.00',
+        remarks: '',
         rowType: 'grand_total',
         readOnlyMonthly: true,
         readOnly15th: true,
@@ -297,7 +268,7 @@ export function createDefaultMonth(id = '2026-10', name = 'October 2026'): Month
         label: 'SALARY',
         monthly: { value: 24000, rawInput: '24000' },
         cutoff15th: { value: 12000, rawInput: '12000' },
-        remarks: '₱ 12,000.00',
+        remarks: '',
         rowType: 'income',
       },
       balance: {
@@ -305,7 +276,7 @@ export function createDefaultMonth(id = '2026-10', name = 'October 2026'): Month
         label: 'BALANCE',
         monthly: { value: 0, rawInput: '0' },
         cutoff15th: { value: 600, rawInput: '600.00' },
-        remarks: '₱ 600.00',
+        remarks: '',
         rowType: 'balance',
         readOnlyMonthly: true,
         readOnly15th: true,
@@ -337,7 +308,7 @@ export function createDefaultMonth(id = '2026-10', name = 'October 2026'): Month
 /**
  * Creates an empty default budget month where:
  * - All expense rows are EMPTY (rawInput: '', value: 0, remarks: '')
- * - Auto-computed formula rows (Metrobank, Total, Salary, Balance) are preserved
+ * - Auto-computed formula rows (Total, Salary, Balance) are preserved
  * - Salary automatically equals Previous Balance + Current Salary
  */
 export function createEmptyDefaultMonth(
@@ -436,30 +407,12 @@ export function createEmptyDefaultMonth(
         remarks: '',
         rowType: 'expense',
       },
-      qr_ph: {
-        id: 'qr_ph',
-        label: 'QR PH',
-        monthly: { value: 0, rawInput: '' },
-        cutoff15th: { value: 0, rawInput: '' },
-        remarks: '',
-        rowType: 'digital_payment',
-      },
-      metrobank: {
-        id: 'metrobank',
-        label: 'METROBANK',
-        monthly: { value: 0, rawInput: '0' },
-        cutoff15th: { value: 0, rawInput: '0' },
-        remarks: '₱0.00',
-        rowType: 'bank_subtotal',
-        readOnlyMonthly: true,
-        readOnly15th: true,
-      },
       total: {
         id: 'total',
         label: 'TOTAL',
         monthly: { value: 0, rawInput: '0' },
         cutoff15th: { value: 0, rawInput: '0' },
-        remarks: '₱0.00',
+        remarks: '',
         rowType: 'grand_total',
         readOnlyMonthly: true,
         readOnly15th: true,
@@ -477,7 +430,7 @@ export function createEmptyDefaultMonth(
         label: 'BALANCE',
         monthly: { value: 0, rawInput: '0' },
         cutoff15th: { value: 0, rawInput: '0' },
-        remarks: '₱0.00',
+        remarks: '',
         rowType: 'balance',
         readOnlyMonthly: true,
         readOnly15th: true,
@@ -606,7 +559,7 @@ export function createPairedDefaultMonths(): Record<string, MonthData> {
       others: {
         id: 'others',
         label: 'Others',
-        monthly: { value: 0, rawInput: '' },
+        monthly: { value: 500, rawInput: '500' },
         cutoff15th: { value: 500, rawInput: '500' },
         remarks: 'OK',
         rowType: 'expense',
@@ -615,34 +568,16 @@ export function createPairedDefaultMonths(): Record<string, MonthData> {
         id: 'lazada',
         label: 'Lazada',
         monthly: { value: 450, rawInput: '450' },
-        cutoff15th: { value: 0, rawInput: '' },
-        remarks: 'OK',
-        rowType: 'expense',
-      },
-      qr_ph: {
-        id: 'qr_ph',
-        label: 'QR PH',
-        monthly: { value: 0, rawInput: '' },
         cutoff15th: { value: 450, rawInput: '450' },
         remarks: 'OK',
-        rowType: 'digital_payment',
-      },
-      metrobank: {
-        id: 'metrobank',
-        label: 'METROBANK',
-        monthly: { value: 0, rawInput: '0' },
-        cutoff15th: { value: 3800, rawInput: '3800' },
-        remarks: '3800.00',
-        rowType: 'bank_subtotal',
-        readOnlyMonthly: true,
-        readOnly15th: true,
+        rowType: 'expense',
       },
       total: {
         id: 'total',
         label: 'TOTAL',
         monthly: { value: 0, rawInput: '0' },
         cutoff15th: { value: 4250, rawInput: '4250' },
-        remarks: '₱ 4,250.00',
+        remarks: '',
         rowType: 'grand_total',
         readOnlyMonthly: true,
         readOnly15th: true,
@@ -652,7 +587,7 @@ export function createPairedDefaultMonths(): Record<string, MonthData> {
         label: 'SALARY',
         monthly: { value: 24000, rawInput: '24000' },
         cutoff15th: { value: 12600, rawInput: '12600' },
-        remarks: '₱ 12,600.00',
+        remarks: '',
         rowType: 'income',
       },
       balance: {
@@ -660,7 +595,7 @@ export function createPairedDefaultMonths(): Record<string, MonthData> {
         label: 'BALANCE',
         monthly: { value: 0, rawInput: '0' },
         cutoff15th: { value: 6350, rawInput: '6350.00' },
-        remarks: '₱ 6,350.00',
+        remarks: '',
         rowType: 'balance',
         readOnlyMonthly: true,
         readOnly15th: true,
@@ -685,13 +620,10 @@ export function createPairedDefaultMonths(): Record<string, MonthData> {
     updatedAt: new Date().toISOString(),
   };
 
-  const recSheet1 = recalculateMonthData(sheet1);
-  const recSheet2 = recalculateMonthData(sheet2);
-
-  return {
-    [recSheet1.id]: recSheet1,
-    [recSheet2.id]: recSheet2,
-  };
+  return recalculateWorkbookMonths({
+    [sheet1.id]: sheet1,
+    [sheet2.id]: sheet2,
+  });
 }
 
 /**
@@ -716,10 +648,10 @@ export function createPairedBlankMonths(): Record<string, MonthData> {
   sheet2.year = year;
   sheet2.sheetTitle = `${monthName.toUpperCase()} ${year}`;
 
-  return {
+  return recalculateWorkbookMonths({
     [sheet1.id]: sheet1,
     [sheet2.id]: sheet2,
-  };
+  });
 }
 
 export function loadSavedMonths(): Record<string, MonthData> {
@@ -756,9 +688,10 @@ export function loadSavedMonths(): Record<string, MonthData> {
     if (typeof parsed === 'object' && Object.keys(parsed).length > 0) {
       const result: Record<string, MonthData> = {};
       let strippedAnySampleNote = false;
+      let strippedObsoleteRows = false;
       for (const [key, data] of Object.entries(parsed)) {
         // Ensure loan row exists in loaded data if older version
-        const monthObj = data as MonthData;
+        let monthObj = data as MonthData;
         if (!monthObj.rows.loan) {
           monthObj.rows.loan = {
             id: 'loan',
@@ -769,9 +702,15 @@ export function loadSavedMonths(): Record<string, MonthData> {
             rowType: 'expense',
           };
         }
-        // Ensure qr_ph is digital_payment method (not an expense bill, preventing double-counting with Lazada)
-        if (monthObj.rows.qr_ph) {
-          monthObj.rows.qr_ph.rowType = 'digital_payment';
+        // Strip obsolete QR PH & Metrobank rows from legacy saved sheets
+        if (
+          monthObj.rows.qr_ph ||
+          monthObj.rows.metrobank ||
+          monthObj.rowOrder?.includes('qr_ph' as RowId) ||
+          monthObj.rowOrder?.includes('metrobank' as RowId)
+        ) {
+          monthObj = stripObsoleteSummaryRows(monthObj);
+          strippedObsoleteRows = true;
         }
         // Ensure SALARY and BALANCE labels are uppercase
         if (monthObj.rows.salary && monthObj.rows.salary.label === 'Salary') {
@@ -818,12 +757,13 @@ export function loadSavedMonths(): Record<string, MonthData> {
         ) {
           monthObj.sheetTitle = getDefaultTableTitle(monthObj.name);
         }
-        result[key] = recalculateMonthData(monthObj);
+        result[key] = monthObj;
       }
-      if (strippedAnySampleNote) {
-        saveAllMonths(result);
+      const recalculatedResult = recalculateWorkbookMonths(result);
+      if (strippedAnySampleNote || strippedObsoleteRows) {
+        saveAllMonths(recalculatedResult);
       }
-      return result;
+      return recalculatedResult;
     }
   } catch (err) {
     console.error('Failed to load saved months:', err);

@@ -16,8 +16,6 @@ export type StandardRowId =
   | 'mobile_load'
   | 'others'
   | 'lazada'
-  | 'qr_ph'
-  | 'metrobank'
   | 'total'
   | 'salary'
   | 'balance'
@@ -26,8 +24,8 @@ export type StandardRowId =
 
 // Standard row IDs that are merged across Monthly and Kinsenas columns
 export const MERGED_ROW_IDS: StandardRowId[] = [
-  'qr_ph',
-  'metrobank',
+  'others',
+  'lazada',
   'total',
   'salary',
   'balance',

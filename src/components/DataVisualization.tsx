@@ -378,35 +378,35 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                 </span>
               </div>
 
-              {/* 2. Metrobank Withdrawn Cash */}
+              {/* 2. Regular Cash & Utility Bills */}
               <div className="bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 rounded-xl p-2.5 sm:p-3 lg:p-4 flex flex-col justify-between space-y-1">
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11px] lg:text-xs font-semibold text-blue-900 dark:text-blue-200 uppercase tracking-wide">{metroLabel}</span>
                   <span className="text-[11px] bg-blue-100 dark:bg-blue-900/70 text-blue-800 dark:text-blue-200 px-1.5 py-0.5 rounded font-bold shrink-0">
-                    ATM Cash
+                    Bills
                   </span>
                 </div>
                 <div className="font-mono text-base sm:text-lg lg:text-xl xl:text-2xl font-bold text-blue-700 dark:text-blue-300 tabular-nums">
                   {formatPHP(plannedMetrobank)}
                 </div>
                 <span className="text-[11px] lg:text-xs text-blue-700 dark:text-blue-300/80 block truncate">
-                  Withdrawn cash for physical bills
+                  Rent, utilities, loans &amp; daily needs
                 </span>
               </div>
 
-              {/* 3. QR PH Payment */}
+              {/* 3. Online Shopping (Lazada) */}
               <div className="bg-purple-50/60 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/70 rounded-xl p-2.5 sm:p-3 lg:p-4 flex flex-col justify-between space-y-1">
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11px] lg:text-xs font-semibold text-purple-900 dark:text-purple-200 uppercase tracking-wide">{qrLabel}</span>
                   <span className="text-[11px] bg-purple-100 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200 px-1.5 py-0.5 rounded font-bold shrink-0">
-                    Payment
+                    Online
                   </span>
                 </div>
                 <div className="font-mono text-base sm:text-lg lg:text-xl xl:text-2xl font-bold text-purple-700 dark:text-purple-300 tabular-nums">
                   {formatPHP(plannedQrPh)}
                 </div>
                 <span className="text-[11px] lg:text-xs text-purple-700 dark:text-purple-300/80 block truncate">
-                  Digital payment for {lazadaLabel}
+                  Online shopping &amp; digital orders
                 </span>
               </div>
 
@@ -845,16 +845,16 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
             </div>
           )}
 
-          {/* CARD 3 (PAGE 4): CASH OUTFLOWS (METROBANK & QR PH) - MAXIMIZED, NO SCROLLBAR */}
+          {/* CARD 3 (PAGE 4): EXPENSE CHANNELS SPLIT - MAXIMIZED, NO SCROLLBAR */}
           {currentCardIndex === 3 && (
             <div className="flex-1 flex flex-col justify-between min-h-0 overflow-y-auto overflow-x-hidden pr-0.5 animate-in fade-in duration-150 w-full">
               <div className="border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-sm sm:text-base lg:text-lg xl:text-xl font-extrabold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
-                    {tableTitle} - Cash Outflows: {metroLabel} & {qrLabel}
+                    {tableTitle} - Expense Channels: {metroLabel} &amp; {qrLabel}
                   </h3>
                   <p className="text-[11px] lg:text-xs xl:text-sm text-slate-500 dark:text-slate-400">
-                    Total obligations = {metroLabel} (withdrawn money) + {qrLabel} (digital payment for {lazadaLabel})
+                    Total obligations = {metroLabel} + {qrLabel} online shopping
                   </p>
                 </div>
                 <span className="font-mono text-xs lg:text-sm font-bold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-transparent dark:border-blue-800/60 px-2 py-0.5 rounded">
@@ -869,23 +869,23 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                   className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3"
                 >
                   <div className="text-xs lg:text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                    Planned Outflow Channels
+                    Expense Channel Breakdown
                   </div>
 
                   <div className="space-y-2 text-xs lg:text-sm font-mono">
                     <div className="flex justify-between p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-                      <span className="text-slate-700 dark:text-slate-300 font-sans font-medium">{metroLabel} (Withdrawn Money):</span>
+                      <span className="text-slate-700 dark:text-slate-300 font-sans font-medium">{metroLabel}:</span>
                       <strong className="text-blue-700 dark:text-blue-400 text-sm lg:text-base tabular-nums">{formatPHP(plannedMetrobank)}</strong>
                     </div>
                     <div className="flex justify-between p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-                      <span className="text-slate-700 dark:text-slate-300 font-sans font-medium">{qrLabel} (Digital Payment for {lazadaLabel}):</span>
+                      <span className="text-slate-700 dark:text-slate-300 font-sans font-medium">{qrLabel} (Online Shopping):</span>
                       <strong className="text-purple-700 dark:text-purple-400 text-sm lg:text-base tabular-nums">{formatPHP(plannedQrPh)}</strong>
                     </div>
                   </div>
 
                   <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
                     <div className="flex justify-between text-xs lg:text-sm mb-1.5">
-                      <span className="text-slate-600 dark:text-slate-300 font-medium">Actual Outflow Executed</span>
+                      <span className="text-slate-600 dark:text-slate-300 font-medium">Settled Outflow Paid</span>
                       <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                         {formatPHP(actualTotalWithdrawn)}
                       </span>
@@ -1112,11 +1112,11 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                   </div>
 
                   <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl p-2.5 lg:p-3.5 flex flex-col justify-between">
-                    <span className="text-[11px] lg:text-xs font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wide">3. {metroLabel} Cash</span>
+                    <span className="text-[11px] lg:text-xs font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wide">3. {metroLabel}</span>
                     <div className="font-mono text-sm lg:text-base xl:text-lg font-extrabold text-blue-950 dark:text-blue-200 my-0.5 tabular-nums">
                       {formatPHP(plannedMetrobank)}
                     </div>
-                    <span className="text-[11px] lg:text-xs text-blue-700 dark:text-blue-400/80">Withdrawn ATM Cash for bills</span>
+                    <span className="text-[11px] lg:text-xs text-blue-700 dark:text-blue-400/80">Regular bills &amp; household items</span>
                   </div>
 
                   <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-xl p-2.5 lg:p-3.5 flex flex-col justify-between">

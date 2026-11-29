@@ -328,7 +328,7 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
                   </span>
                 </div>
                 <div className="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed text-[11px] lg:text-xs">
-                  All expense cells start empty. Formula rows (Metrobank, Total, Balance) are preserved, and Salary equals{' '}
+                  All expense cells start empty. Formula rows (Total, Balance) are preserved, and Salary equals{' '}
                   <strong className="text-slate-700 dark:text-slate-200">
                     {includePreviousBalance ? 'previous balance + current salary' : `current salary only (${formatCurrency(0)} previous balance)`}
                   </strong>.

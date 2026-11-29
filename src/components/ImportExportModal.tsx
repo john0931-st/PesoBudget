@@ -1051,7 +1051,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   </button>
                 </div>
                 <p className="text-[11px] lg:text-xs text-emerald-900 dark:text-emerald-300 leading-relaxed">
-                  Automatically generates 10 complete months (January to October 2026) populated with your exact layout: House, Loan, Water Bill, Electricity, Gas, Meal, Mobile Load, Others, Lazada, QR PH, Metrobank, Total, Salary, Balance, MP2, and Gotyme with salary carryover.
+                  Automatically generates 10 complete months (January to October 2026) populated with your exact layout: House, Loan, Water Bill, Electricity, Gas, Meal, Mobile Load, Others, Lazada, Total, Salary, Balance, MP2, and Gotyme with salary carryover.
                 </p>
                 {showSeedConfirm && (
                   <div className="mt-2 p-2.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2">

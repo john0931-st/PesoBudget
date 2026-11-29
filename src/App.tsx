@@ -30,7 +30,7 @@ import {
   ROW_CONFIG,
   INITIAL_ROW_ORDER,
 } from './utils/storage';
-import { recalculateMonthData } from './utils/computation';
+import { recalculateMonthData, recalculateWorkbookMonths } from './utils/computation';
 import { evaluateFormulaInput } from './utils/formula';
 import { exportMonthToExcel } from './utils/excelService';
 import { formatCurrency, SUPPORTED_CURRENCIES } from './utils/currency';
@@ -762,7 +762,7 @@ export default function App() {
     // Progress stage 2: 2.5s
     setTimeout(() => {
       setLoadingProgress(70);
-      setLoadingMessage('Syncing formula balances, Metrobank ATM cash & QR PH...');
+      setLoadingMessage('Syncing formula totals, salary carry-over & balances...');
     }, 2500);
 
     // Progress stage 3: 3.8s
@@ -879,13 +879,14 @@ export default function App() {
         setUndoStack((prev) => [...prev.slice(-29), snapshot]);
         setRedoStack([]);
       }
-      monthsRef.current = updated;
-      setMonths(updated);
-      saveAllMonths(updated);
+      const normalized = recalculateWorkbookMonths(updated);
+      monthsRef.current = normalized;
+      setMonths(normalized);
+      saveAllMonths(normalized);
       triggerLocalSaveIndicator();
       if (isOnline && securityProfile.isAuthenticated && securityProfile.email) {
         try {
-          const { updatedProfile } = createGoogleCloudBackup(updated, securityProfile);
+          const { updatedProfile } = createGoogleCloudBackup(normalized, securityProfile);
           setSecurityProfile(updatedProfile);
           saveSecurityProfile(updatedProfile);
         } catch (e) {
@@ -1074,7 +1075,9 @@ export default function App() {
         };
       } else if (isRowPairMerged) {
         // Merged row across Monthly and Kinsenas: update both cells together
+        const baseMergedCell = targetRow.cutoff15th?.note ? targetRow.cutoff15th : targetRow.monthly;
         const updatedCell = {
+          ...baseMergedCell,
           rawInput,
           value: evalResult.value,
           formula: evalResult.isFormula ? rawInput : undefined,
@@ -1115,7 +1118,7 @@ export default function App() {
         };
       }
 
-      // Recalculate auto-computations (Metrobank, Total, Salary, Balance, Remarks)
+      // Recalculate auto-computations (QR PH, Metrobank, Total, Salary, Balance, Remarks)
       const recalculated = recalculateMonthData(updatedMonth);
 
       const updatedMonths = {
@@ -1155,12 +1158,18 @@ export default function App() {
         }
       }
 
-      // Keep active cell in sync
+      // Keep active cell in sync (including auto-computed formula text when reset to auto)
       setActiveCell((prev) => {
         if (prev && prev.rowId === rowId && prev.column === column) {
+          const isAutoFormulaRow = ['total', 'balance'].includes(rowId);
+          const recalcCell = recalculated.rows[rowId]?.[column];
+          const syncedInput =
+            isAutoFormulaRow && !recalcCell?.rawInput?.startsWith('=') && recalcCell?.formula
+              ? recalcCell.formula
+              : rawInput;
           return {
             ...prev,
-            currentInput: rawInput,
+            currentInput: syncedInput,
           };
         }
         return prev;
@@ -1368,9 +1377,8 @@ export default function App() {
       if (typeof insertIndex === 'number' && !Number.isNaN(insertIndex)) {
         resolvedIndex = Math.max(0, Math.min(currentOrder.length, insertIndex));
       } else {
-        // Default: Insert before qr_ph if present, otherwise before total
-        resolvedIndex = currentOrder.indexOf('qr_ph');
-        if (resolvedIndex === -1) resolvedIndex = currentOrder.indexOf('total');
+        // Default: Insert directly before Total
+        resolvedIndex = currentOrder.indexOf('total');
         if (resolvedIndex === -1) resolvedIndex = currentOrder.length;
       }
 
@@ -1417,10 +1425,10 @@ export default function App() {
     [months, activeMonthId, currentMonth, persistMonths, selectedYear, isOnline]
   );
 
-  // Delete any removable line item under payment (excluding core rows: qr_ph, metrobank, total, salary, balance, mp2, gotyme)
+  // Delete any removable line item under payment (excluding core rows: total, salary, balance, mp2, gotyme)
   const handleDeleteRow = useCallback(
     (rowId: RowId) => {
-      const EXCLUDED_IDS = ['qr_ph', 'metrobank', 'total', 'salary', 'balance', 'mp2', 'gotyme'];
+      const EXCLUDED_IDS = ['total', 'salary', 'balance', 'mp2', 'gotyme'];
       if (EXCLUDED_IDS.includes(rowId)) return;
 
       const targetMonth = months[activeMonthId] || currentMonth;
@@ -1882,6 +1890,7 @@ export default function App() {
   // Update Remarks column
   const handleUpdateRemarks = useCallback(
     (rowId: RowId, remarksValue: string) => {
+      if (['total', 'salary', 'balance'].includes(rowId)) return;
       const targetMonth = months[activeMonthId] || currentMonth;
       const targetRow = targetMonth.rows[rowId];
       if (!targetRow) return;
@@ -2396,8 +2405,7 @@ export default function App() {
           };
 
           if (!targetOrder.includes(srcRowId)) {
-            let insertAt = targetOrder.indexOf('qr_ph');
-            if (insertAt === -1) insertAt = targetOrder.indexOf('total');
+            let insertAt = targetOrder.indexOf('total');
             if (insertAt === -1) insertAt = targetOrder.length;
             targetOrder.splice(insertAt, 0, srcRowId);
           }

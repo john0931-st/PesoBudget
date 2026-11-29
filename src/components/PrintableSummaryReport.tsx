@@ -152,22 +152,22 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
             <span className="text-[10px] text-slate-500 block mt-0.5">Rent, utilities, loans & {lazadaLabel}</span>
           </div>
 
-          {/* Metrobank Cash */}
+          {/* Cash & Utility Bills */}
           <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3">
-            <span className="text-[10px] font-semibold text-blue-800 uppercase block">2. {metroLabel} ATM Cash</span>
+            <span className="text-[10px] font-semibold text-blue-800 uppercase block">2. {metroLabel}</span>
             <div className="font-mono text-lg font-black text-blue-700 mt-1 tabular-nums">
               {formatPHP(plannedMetrobank)}
             </div>
-            <span className="text-[10px] text-blue-700 block mt-0.5">Physical cash for bills</span>
+            <span className="text-[10px] text-blue-700 block mt-0.5">Regular household &amp; utility bills</span>
           </div>
 
-          {/* QR PH */}
+          {/* Online Shopping */}
           <div className="bg-purple-50/70 border border-purple-200 rounded-xl p-3">
-            <span className="text-[10px] font-semibold text-purple-800 uppercase block">3. {qrLabel} Digital</span>
+            <span className="text-[10px] font-semibold text-purple-800 uppercase block">3. {qrLabel}</span>
             <div className="font-mono text-lg font-black text-purple-700 mt-1 tabular-nums">
               {formatPHP(plannedQrPh)}
             </div>
-            <span className="text-[10px] text-purple-700 block mt-0.5">Digital transfer for {lazadaLabel}</span>
+            <span className="text-[10px] text-purple-700 block mt-0.5">Online shopping &amp; digital orders</span>
           </div>
 
           {/* Pag-IBIG MP2 (Locked) */}
@@ -312,7 +312,7 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
       </div>
 
       {/* =========================================================================
-          SECTION 4 (PAGE 4): CASH OUTFLOWS (METROBANK & QR PH)
+          SECTION 4 (PAGE 4): EXPENSE CHANNELS (REGULAR BILLS & ONLINE SHOPPING)
          ========================================================================= */}
       <div className="space-y-3 break-inside-avoid">
         <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
@@ -321,7 +321,7 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
               Section 4 (Page 4)
             </span>
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-              {tableTitle} - Cash Outflows: {metroLabel} ATM & {qrLabel} Digital
+              {tableTitle} - Expense Channels: {metroLabel} &amp; {qrLabel}
             </h2>
           </div>
           <span className="font-mono text-xs font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
@@ -332,14 +332,14 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
             <div className="text-xs font-bold text-slate-800 uppercase tracking-wide mb-2">
-              Planned Outflow Channels
+              Expense Channel Breakdown
             </div>
             <div className="flex justify-between p-2.5 bg-white rounded-lg border border-slate-200 font-mono text-xs">
-              <span className="font-sans font-medium text-slate-700">{metroLabel} (Withdrawn Cash):</span>
+              <span className="font-sans font-medium text-slate-700">{metroLabel}:</span>
               <strong className="text-blue-700 font-bold">{formatPHP(plannedMetrobank)}</strong>
             </div>
             <div className="flex justify-between p-2.5 bg-white rounded-lg border border-slate-200 font-mono text-xs">
-              <span className="font-sans font-medium text-slate-700">{qrLabel} (Digital Payment for {lazadaLabel}):</span>
+              <span className="font-sans font-medium text-slate-700">{qrLabel} (Online Shopping):</span>
               <strong className="text-purple-700 font-bold">{formatPHP(plannedQrPh)}</strong>
             </div>
             <div className="flex justify-between p-2.5 bg-emerald-50 rounded-lg border border-emerald-200 font-mono text-xs">
@@ -463,11 +463,11 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
           </div>
 
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
-            <span className="text-[10px] font-bold text-blue-800 uppercase block">3. {metroLabel} Cash</span>
+            <span className="text-[10px] font-bold text-blue-800 uppercase block">3. {metroLabel}</span>
             <div className="font-mono text-base font-extrabold text-blue-950 my-1">
               {formatPHP(plannedMetrobank)}
             </div>
-            <span className="text-[10px] text-blue-700">Withdrawn ATM Cash</span>
+            <span className="text-[10px] text-blue-700">Regular bills &amp; household items</span>
           </div>
 
           <div className="bg-amber-50/80 border border-amber-300 rounded-xl p-3">

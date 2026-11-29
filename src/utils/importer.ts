@@ -1,8 +1,7 @@
-import { MonthData, RowId, BudgetRowState } from '../types/budget';
-import { INITIAL_ROW_ORDER, ROW_CONFIG, createEmptyDefaultMonth } from './storage';
-import { recalculateMonthData } from './computation';
+import { MonthData, RowId } from '../types/budget';
+import { INITIAL_ROW_ORDER, createEmptyDefaultMonth } from './storage';
+import { recalculateWorkbookMonths } from './computation';
 import { evaluateFormulaInput } from './formula';
-import { parseNumericString } from './currency';
 
 export interface ImportResult {
   success: boolean;
@@ -12,13 +11,18 @@ export interface ImportResult {
   errors: string[];
 }
 
+const OBSOLETE_ROW_SENTINEL = '__obsolete_subtotal__';
+
 // Maps common header and row label variants to canonical keys
 const ROW_LABEL_MAP: Record<string, RowId> = {
   rent: 'rent',
+  house: 'rent',
+  loan: 'loan',
   'water bill': 'water_bill',
   water: 'water_bill',
   waterbill: 'water_bill',
   'electric bill': 'electric_bill',
+  'electricity bill': 'electric_bill',
   electric: 'electric_bill',
   electricity: 'electric_bill',
   meralco: 'electric_bill',
@@ -36,10 +40,9 @@ const ROW_LABEL_MAP: Record<string, RowId> = {
   miscellaneous: 'others',
   lazada: 'lazada',
   shopee: 'lazada',
-  'qr ph': 'qr_ph',
-  qrph: 'qr_ph',
-  qr: 'qr_ph',
-  metrobank: 'metrobank',
+  'qr ph': OBSOLETE_ROW_SENTINEL,
+  qrph: OBSOLETE_ROW_SENTINEL,
+  metrobank: OBSOLETE_ROW_SENTINEL,
   total: 'total',
   salary: 'salary',
   income: 'salary',
@@ -52,6 +55,7 @@ const ROW_LABEL_MAP: Record<string, RowId> = {
 
 function normalizeRowKey(name: string): RowId | null {
   const clean = name.trim().toLowerCase().replace(/[^a-z0-9 ]/g, '');
+  if (clean === 'qr') return OBSOLETE_ROW_SENTINEL;
   if (ROW_LABEL_MAP[clean]) return ROW_LABEL_MAP[clean];
   for (const [key, id] of Object.entries(ROW_LABEL_MAP)) {
     if (clean.includes(key)) return id;
@@ -170,6 +174,9 @@ export function parseCSVData(
     if (!paymentColVal) continue;
 
     let targetRowId = normalizeRowKey(paymentColVal);
+    if (targetRowId === OBSOLETE_ROW_SENTINEL) {
+      continue;
+    }
 
     // Identify month ID
     const monthId = monthColVal.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'imported_month';
@@ -285,18 +292,20 @@ export function parseCSVData(
     }
   }
 
-  // Recalculate all touched months
+  // Recalculate all workbook sheets chronologically so comparison remarks stay consistent
+  const recalculated = recalculateWorkbookMonths(resultMonths);
   const touchedNames: string[] = [];
   for (const mId of modifiedMonthIds) {
-    resultMonths[mId] = recalculateMonthData(resultMonths[mId]);
-    touchedNames.push(resultMonths[mId].name);
+    if (recalculated[mId]) {
+      touchedNames.push(recalculated[mId].name);
+    }
   }
 
   return {
     success: modifiedMonthIds.size > 0,
     importedMonthsCount: modifiedMonthIds.size,
     monthNames: touchedNames,
-    data: resultMonths,
+    data: recalculated,
     errors,
   };
 }
@@ -329,16 +338,18 @@ export function parseJSONBackup(
 
     for (const [id, m] of Object.entries(monthsToProcess)) {
       if (m && m.rows && m.name) {
-        merged[id] = recalculateMonthData(m as MonthData);
+        merged[id] = m as MonthData;
         importedNames.push(m.name);
       }
     }
+
+    const recalculated = recalculateWorkbookMonths(merged);
 
     return {
       success: importedNames.length > 0,
       importedMonthsCount: importedNames.length,
       monthNames: importedNames,
-      data: merged,
+      data: recalculated,
       errors: importedNames.length === 0 ? ['No valid month records found in JSON.'] : [],
     };
   } catch (err) {

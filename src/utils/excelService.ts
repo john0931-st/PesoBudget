@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { MonthData, RowId } from '../types/budget';
-import { INITIAL_ROW_ORDER, ROW_CONFIG, createEmptyDefaultMonth } from './storage';
-import { recalculateMonthData } from './computation';
+import { INITIAL_ROW_ORDER, createEmptyDefaultMonth } from './storage';
+import { recalculateWorkbookMonths } from './computation';
 import { evaluateFormulaInput } from './formula';
 import { computeOverallWorkbookData, groupSheetsByCalendarMonth } from './monthGrouping';
 import { DEFAULT_MERGE_COLUMN_ORDER, getEffectiveRowMergeRanges } from './cellMerge';
@@ -15,6 +15,8 @@ function getExcelCurrencyFormat(): string {
   }
   return `"${sym}"#,##0.00;[Red]"${sym}"-#,##0.00`;
 }
+
+const OBSOLETE_EXCEL_ROW = '__obsolete_subtotal__';
 
 // Normalizes row labels from imported Excel sheets
 const LABEL_TO_ROW_ID: Record<string, RowId> = {
@@ -39,9 +41,9 @@ const LABEL_TO_ROW_ID: Record<string, RowId> = {
   others: 'others',
   lazada: 'lazada',
   shopee: 'lazada',
-  'qr ph': 'qr_ph',
-  qrph: 'qr_ph',
-  metrobank: 'metrobank',
+  'qr ph': OBSOLETE_EXCEL_ROW,
+  qrph: OBSOLETE_EXCEL_ROW,
+  metrobank: OBSOLETE_EXCEL_ROW,
   total: 'total',
   salary: 'salary',
   balance: 'balance',
@@ -53,6 +55,7 @@ const LABEL_TO_ROW_ID: Record<string, RowId> = {
 
 function normalizeRowId(text: string): RowId | null {
   const clean = text.trim().toLowerCase().replace(/[^a-z0-9 ]/g, '');
+  if (clean === 'qr') return OBSOLETE_EXCEL_ROW;
   if (LABEL_TO_ROW_ID[clean]) return LABEL_TO_ROW_ID[clean];
   for (const [key, id] of Object.entries(LABEL_TO_ROW_ID)) {
     if (clean.includes(key)) return id;
@@ -192,8 +195,8 @@ export function buildWorksheetForSummary(months: Record<string, MonthData>): XLS
   wsData.push(['PAGE 1: OVERALL FINANCIAL SNAPSHOT & KEY METRICS', '', '', '', '']);
   wsData.push(['Metric', `Amount (${currencyCode})`, 'Notes / Description', '', '']);
   wsData.push(['Total Monthly Bills', Math.abs(combined.totalExpenses), `House, utilities, loans & ${rl.lazada}`]);
-  wsData.push([`${rl.metrobank} ATM Cash`, combined.plannedMetrobank, 'Physical cash withdrawn for bills']);
-  wsData.push([`${rl.qr_ph} Digital Payments`, combined.plannedQrPh, `Digital transfers for ${rl.lazada}`]);
+  wsData.push(['Cash & Utility Bills', combined.plannedMetrobank, 'Regular household, loan & utility bills']);
+  wsData.push([`Online Shopping (${rl.lazada})`, combined.plannedQrPh, `Digital & online bills (${rl.lazada})`]);
   wsData.push([`Total Gross ${rl.salary}`, combined.salaryVal, 'Total earnings across cutoffs']);
   wsData.push([`Net Surplus / Ending ${rl.balance}`, combined.balanceVal, `${rl.salary} - Total Outflow`]);
   wsData.push([`${rl.mp2} (Locked)`, Math.abs(combined.governmentSavings), 'Locked long-term savings']);
@@ -223,12 +226,12 @@ export function buildWorksheetForSummary(months: Record<string, MonthData>): XLS
   });
   wsData.push([]);
 
-  // Section 4: Cash Flow - Physical ATM Cash vs Digital
-  wsData.push(['PAGE 4: CASH FLOW (ATM CASH VS DIGITAL)', '', '', '', '']);
+  // Section 4: Expense Channel Split
+  wsData.push(['PAGE 4: EXPENSE CHANNEL SPLIT (REGULAR BILLS VS ONLINE)', '', '', '', '']);
   wsData.push(['Channel', `Amount (${currencyCode})`, 'Description', '', '']);
-  wsData.push([`${rl.metrobank} ATM Cash`, combined.plannedMetrobank, 'Physical cash withdrawal']);
-  wsData.push([`${rl.qr_ph} Digital Transfer`, combined.plannedQrPh, 'InstaPay / QR digital payments']);
-  wsData.push(['Total Disbursed', combined.plannedMetrobank + combined.plannedQrPh, 'Sum of all disbursements']);
+  wsData.push(['Cash & Utility Bills', combined.plannedMetrobank, 'Regular household, loan & utility bills']);
+  wsData.push([`Online Shopping (${rl.lazada})`, combined.plannedQrPh, 'Online shopping & digital checkouts']);
+  wsData.push(['Total Bills', combined.plannedMetrobank + combined.plannedQrPh, 'Sum of all expense bills']);
   wsData.push([]);
 
   // Section 5: Executive Savings & Stash Breakdown
@@ -245,7 +248,7 @@ export function buildWorksheetForSummary(months: Record<string, MonthData>): XLS
   wsData.push(['PAGE 6: CASH FLOW WATERFALL & NET POSITION', '', '', '', '']);
   wsData.push(['Flow Item', `Amount (${currencyCode})`, 'Net Effect', '', '']);
   wsData.push([`(+) Total Annual ${rl.salary}`, combined.salaryVal, 'Inflow']);
-  wsData.push([`(-) ${rl.metrobank} & ${rl.qr_ph} Bills`, -Math.abs(combined.totalExpenses), 'Outflow']);
+  wsData.push(['(-) Total Expense Bills', -Math.abs(combined.totalExpenses), 'Outflow']);
   wsData.push([`(-) ${rl.mp2} (Locked)`, -Math.abs(combined.governmentSavings), 'Savings Allocation']);
   wsData.push([`(=) Net Personal Savings (${rl.gotyme} + ${rl.balance})`, combined.personalSavings, 'Final Net Position']);
   wsData.push([]);
@@ -367,19 +370,22 @@ export async function importFromExcelFile(
         const remarksRaw = String(rowData[3] || '').trim();
 
         let targetRowId = normalizeRowId(paymentLabel);
+        if (targetRowId === OBSOLETE_EXCEL_ROW) {
+          continue;
+        }
         if (!targetRowId || !monthData.rows[targetRowId]) {
           // Do not limit rows: create custom row so all user items are preserved
           const customId = `import_${paymentLabel.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${r}`;
-          const isBankOrTotal = paymentLabel.toLowerCase().includes('metrobank') || paymentLabel.toLowerCase().includes('total');
+          const isTotalRow = paymentLabel.toLowerCase().includes('total');
           monthData.rows[customId] = {
             id: customId as RowId,
             label: paymentLabel,
             monthly: { rawInput: '', value: 0 },
             cutoff15th: { rawInput: '', value: 0 },
             remarks: remarksRaw || 'OK',
-            rowType: isBankOrTotal ? 'bank_subtotal' : 'expense',
+            rowType: isTotalRow ? 'grand_total' : 'expense',
             isCustomRow: true,
-            isAutoMetrobank: !isBankOrTotal,
+            isAutoMetrobank: !isTotalRow,
           };
           if (!monthData.rowOrder) {
             monthData.rowOrder = [...INITIAL_ROW_ORDER];
@@ -456,15 +462,17 @@ export async function importFromExcelFile(
         }
       }
 
-      resultMonths[monthId] = recalculateMonthData(monthData);
+      resultMonths[monthId] = monthData;
       importedNames.push(sheetName);
     }
+
+    const recalculated = recalculateWorkbookMonths(resultMonths);
 
     return {
       success: importedNames.length > 0,
       importedMonthsCount: importedNames.length,
       monthNames: importedNames,
-      data: resultMonths,
+      data: recalculated,
       errors: importedNames.length === 0 ? ['No valid sheets or rows found in Excel file.'] : [],
     };
   } catch (err) {

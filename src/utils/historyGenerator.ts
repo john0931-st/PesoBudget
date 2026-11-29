@@ -1,6 +1,6 @@
-import { MonthData, RowId } from '../types/budget';
+import { MonthData } from '../types/budget';
 import { createDefaultMonth } from './storage';
-import { recalculateMonthData } from './computation';
+import { recalculateWorkbookMonths } from './computation';
 
 export function generateJanuaryToPresentHistory(): Record<string, MonthData> {
   const monthConfigs = [
@@ -36,16 +36,12 @@ export function generateJanuaryToPresentHistory(): Record<string, MonthData> {
     base.rows.lazada.monthly = { value: cfg.lazada, rawInput: cfg.lazada.toString() };
     base.rows.lazada.cutoff15th = { value: cfg.lazada, rawInput: cfg.lazada.toString() };
 
-    base.rows.others.monthly = { value: cfg.others, rawInput: `=${cfg.others - 250}+250`, formula: `=${cfg.others - 250}+250` };
-    base.rows.others.cutoff15th = { value: Math.round(cfg.others * 0.7), rawInput: Math.round(cfg.others * 0.7).toString() };
+    const othersExpr = `=${cfg.others - 250}+250`;
+    base.rows.others.monthly = { value: cfg.others, rawInput: othersExpr, formula: othersExpr };
+    base.rows.others.cutoff15th = { value: cfg.others, rawInput: othersExpr, formula: othersExpr };
 
-    // Set QR PH and ATM remarks
-    base.rows.qr_ph.remarks = (base.rows.qr_ph.cutoff15th.value || 1500).toString();
-    const calculatedMetro = 12000 + 480 + cfg.electric + 1050 + Math.round(cfg.meal / 2) + 299 + Math.round(cfg.others * 0.7);
-    base.rows.metrobank.remarks = calculatedMetro.toString();
-
-    result[cfg.id] = recalculateMonthData(base);
+    result[cfg.id] = base;
   }
 
-  return result;
+  return recalculateWorkbookMonths(result);
 }

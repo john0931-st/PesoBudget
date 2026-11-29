@@ -44,10 +44,9 @@ export function exportMonthToCSV(month: MonthData): void {
   // Summary section
   lines.push('');
   lines.push('"SUMMARY & FORMULAS"');
-  lines.push(`"Metrobank Auto Sum","${rows['metrobank']?.monthly.value.toFixed(2)}","${rows['metrobank']?.cutoff15th.value.toFixed(2)}"`);
-  lines.push(`"Total (QR PH + Metrobank)","${rows['total']?.monthly.value.toFixed(2)}","${rows['total']?.cutoff15th.value.toFixed(2)}"`);
+  lines.push(`"Total (All Expenses)","${rows['total']?.monthly.value.toFixed(2)}","${rows['total']?.cutoff15th.value.toFixed(2)}"`);
   lines.push(`"Salary (Base + Carried Prev)","${rows['salary']?.monthly.value.toFixed(2)}","${rows['salary']?.cutoff15th.value.toFixed(2)}"`);
-  lines.push(`"Balance ((Total - Salary) - (MP2 + Gotyme))","${rows['balance']?.monthly.value.toFixed(2)}","${rows['balance']?.cutoff15th.value.toFixed(2)}"`);
+  lines.push(`"Balance ((Salary - Total) - (MP2 + Gotyme))","${rows['balance']?.monthly.value.toFixed(2)}","${rows['balance']?.cutoff15th.value.toFixed(2)}"`);
 
   triggerDownload(
     lines.join('\n'),
@@ -139,6 +138,7 @@ export function downloadJanuaryToPresentTemplate(): void {
 
   const standardLabels = [
     'Rent',
+    'Loan',
     'Water bill',
     'Electric bill',
     'Gas',
@@ -146,8 +146,6 @@ export function downloadJanuaryToPresentTemplate(): void {
     'Mobile load',
     'Others',
     'Lazada',
-    'QR PH',
-    'Metrobank',
     'Total',
     'Salary',
     'Balance',
@@ -162,7 +160,6 @@ export function downloadJanuaryToPresentTemplate(): void {
   for (const m of months) {
     for (const label of standardLabels) {
       let defaultRemarks = 'OK';
-      if (['QR PH', 'Metrobank'].includes(label)) defaultRemarks = '';
       if (['Total', 'Salary', 'Balance'].includes(label)) defaultRemarks = '';
       lines.push(`"${m}","${label}","0.00","0.00","${defaultRemarks}",""`);
     }
@@ -192,9 +189,9 @@ export function exportSummaryToCSV(months: Record<string, MonthData>): void {
 
   lines.push('"PAGE 1: OVERALL FINANCIAL SNAPSHOT & KEY METRICS"');
   lines.push(`"Metric","Amount (${currencyCode})","Description"`);
-  lines.push(`"Total Monthly Bills","${Math.abs(combined.totalExpenses).toFixed(2)}","House, utilities, loans & Lazada"`);
-  lines.push(`"Metrobank ATM Cash","${combined.plannedMetrobank.toFixed(2)}","Physical cash withdrawn for bills"`);
-  lines.push(`"QR PH Digital Transfer","${combined.plannedQrPh.toFixed(2)}","Digital payments for Lazada/Shopee"`);
+  lines.push(`"Total Monthly Bills","${Math.abs(combined.totalExpenses).toFixed(2)}","House, utilities, loans & ${combined.rowLabels.lazada}"`);
+  lines.push(`"Cash & Utility Bills","${combined.plannedMetrobank.toFixed(2)}","House, utilities, loans, food & regular bills"`);
+  lines.push(`"Online Shopping (${combined.rowLabels.lazada})","${combined.plannedQrPh.toFixed(2)}","Online shopping & digital bills"`);
   lines.push(`"Total Gross Salary","${combined.salaryVal.toFixed(2)}","Total earnings across cutoffs"`);
   lines.push(`"Net Surplus / Ending Balance","${combined.balanceVal.toFixed(2)}","Salary - Total Outflow"`);
   lines.push(`"Pag-IBIG MP2 Government Savings","${Math.abs(combined.governmentSavings).toFixed(2)}","Locked government sovereign savings"`);
@@ -218,11 +215,11 @@ export function exportSummaryToCSV(months: Record<string, MonthData>): void {
   });
   lines.push('');
 
-  lines.push('"PAGE 4: CASH FLOW (ATM CASH VS DIGITAL)"');
+  lines.push('"PAGE 4: EXPENSE CHANNEL SPLIT (REGULAR BILLS VS ONLINE)"');
   lines.push(`"Channel","Amount (${currencyCode})","Description"`);
-  lines.push(`"Metrobank ATM Cash","${combined.plannedMetrobank.toFixed(2)}","Physical cash withdrawal"`);
-  lines.push(`"QR PH Digital Transfer","${combined.plannedQrPh.toFixed(2)}","InstaPay / QR digital payments"`);
-  lines.push(`"Total Disbursed","${(combined.plannedMetrobank + combined.plannedQrPh).toFixed(2)}","Sum of all disbursements"`);
+  lines.push(`"Cash & Utility Bills","${combined.plannedMetrobank.toFixed(2)}","Regular household, loan & utility bills"`);
+  lines.push(`"Online Shopping (${combined.rowLabels.lazada})","${combined.plannedQrPh.toFixed(2)}","Online shopping & digital checkouts"`);
+  lines.push(`"Total Bills","${(combined.plannedMetrobank + combined.plannedQrPh).toFixed(2)}","Sum of all expense bills"`);
   lines.push('');
 
   lines.push('"PAGE 5: EXECUTIVE SAVINGS & STASH BREAKDOWN"');
@@ -237,7 +234,7 @@ export function exportSummaryToCSV(months: Record<string, MonthData>): void {
   lines.push('"PAGE 6: CASH FLOW WATERFALL & NET POSITION"');
   lines.push(`"Flow Item","Amount (${currencyCode})","Net Effect"`);
   lines.push(`"(+) Total Annual Salary","${combined.salaryVal.toFixed(2)}","Inflow"`);
-  lines.push(`"(-) Metrobank & QR PH Bills","${(-Math.abs(combined.totalExpenses)).toFixed(2)}","Outflow"`);
+  lines.push(`"(-) Total Expense Bills","${(-Math.abs(combined.totalExpenses)).toFixed(2)}","Outflow"`);
   lines.push(`"(-) Pag-IBIG MP2 Government Savings","${(-Math.abs(combined.governmentSavings)).toFixed(2)}","Savings Allocation"`);
   lines.push(`"(=) Net Personal Savings (GoTyme + Balance)","${combined.personalSavings.toFixed(2)}","Final Net Position"`);
   lines.push('');

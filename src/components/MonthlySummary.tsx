@@ -96,6 +96,8 @@ export const MonthlySummary: React.FC<MonthlySummaryProps> = ({
     plannedMetrobank,
     plannedQrPh,
     actualTotalWithdrawn,
+    actualMetroCash,
+    actualQrPayment,
     governmentSavings,
     gotymeVal,
     balanceVal,
@@ -134,7 +136,6 @@ export const MonthlySummary: React.FC<MonthlySummaryProps> = ({
     });
   });
 
-  const actualMetroCash = Math.max(0, actualTotalWithdrawn - plannedQrPh);
 
   return (
     <div className="w-full flex-1 min-h-0 flex flex-col select-none space-y-1">
@@ -213,14 +214,14 @@ export const MonthlySummary: React.FC<MonthlySummaryProps> = ({
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-slate-700 dark:text-slate-300 font-sans font-medium text-xs sm:text-[13px] lg:text-sm xl:text-base">• {metroLabel} (Withdrawn Money for Bills):</span>
+                <span className="text-slate-700 dark:text-slate-300 font-sans font-medium text-xs sm:text-[13px] lg:text-sm xl:text-base">• {metroLabel} (Regular Bills):</span>
                 <span className="font-semibold text-blue-700 dark:text-blue-400 tabular-nums text-xs sm:text-[13px] lg:text-sm xl:text-base">
                   {formatPHP(plannedMetrobank)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-slate-700 dark:text-slate-300 font-sans font-medium text-xs sm:text-[13px] lg:text-sm xl:text-base">• {qrLabel} (Digital Payment for {lazadaLabel}):</span>
+                <span className="text-slate-700 dark:text-slate-300 font-sans font-medium text-xs sm:text-[13px] lg:text-sm xl:text-base">• {qrLabel} (Online Shopping):</span>
                 <span className="font-semibold text-purple-700 dark:text-purple-400 tabular-nums text-xs sm:text-[13px] lg:text-sm xl:text-base">
                   {formatPHP(plannedQrPh)}
                 </span>
@@ -388,19 +389,19 @@ export const MonthlySummary: React.FC<MonthlySummaryProps> = ({
           </div>
         )}
 
-        {/* CARD 2 (PAGE 3): BANK OUTFLOW & CASH TRACKING */}
+        {/* CARD 2 (PAGE 3): EXPENSE CHANNELS & SETTLEMENT TRACKING */}
         {currentCardIndex === 2 && (
           <div className="flex-1 min-h-0 flex flex-col justify-between overflow-y-auto overflow-x-hidden pr-0.5 space-y-1.5 sm:space-y-2 animate-in fade-in duration-150 w-full">
             <div className="border-b border-slate-100 dark:border-slate-800 pb-1.5 lg:pb-2 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
-                  {tableTitle} - Bank Withdrawal & Cash Tracking
+                  {tableTitle} - Expense Channels &amp; Settlement Tracking
                 </h3>
                 <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400">
-                  {metroLabel} ATM physical cash vs {qrLabel} digital payment channel for {lazadaLabel}
+                  {metroLabel} vs {qrLabel} online shopping bills &amp; settled outflow
                 </p>
               </div>
-              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Recorded in Remarks</span>
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Tracked via Remarks</span>
             </div>
 
             <div className="my-auto py-1.5">
@@ -409,32 +410,32 @@ export const MonthlySummary: React.FC<MonthlySummaryProps> = ({
                 className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 lg:gap-4"
               >
                 <div className="bg-slate-900 dark:bg-slate-800 border border-transparent dark:border-slate-700 text-white rounded-xl p-3.5 sm:p-4 lg:p-5 space-y-1 shadow-2xs">
-                  <div className="text-xs lg:text-sm text-slate-300 font-medium">{metroLabel} (Withdrawn Money)</div>
+                  <div className="text-xs lg:text-sm text-slate-300 font-medium">{metroLabel} (Settled)</div>
                   <div className="font-mono text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold text-white tabular-nums">
                     {formatPHP(actualMetroCash)}
                   </div>
                   <div className="text-xs text-slate-400">
-                    ATM cash (Planned: {formatPHP(plannedMetrobank)})
+                    Total planned: {formatPHP(plannedMetrobank)}
                   </div>
                 </div>
 
                 <div className="bg-slate-900 dark:bg-slate-800 border border-transparent dark:border-slate-700 text-white rounded-xl p-3.5 sm:p-4 lg:p-5 space-y-1 shadow-2xs">
-                  <div className="text-xs lg:text-sm text-slate-300 font-medium">{qrLabel} (Digital Payment)</div>
+                  <div className="text-xs lg:text-sm text-slate-300 font-medium">{qrLabel} (Online Shopping)</div>
                   <div className="font-mono text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold text-purple-300 tabular-nums">
                     {formatPHP(plannedQrPh)}
                   </div>
                   <div className="text-xs text-slate-400">
-                    Payment for {lazadaLabel} (Planned: {formatPHP(plannedQrPh)})
+                    Settled: {formatPHP(actualQrPayment)}
                   </div>
                 </div>
 
                 <div className="bg-slate-900 dark:bg-slate-800 border border-transparent dark:border-slate-700 text-white rounded-xl p-3.5 sm:p-4 lg:p-5 space-y-1 shadow-2xs">
-                  <div className="text-xs lg:text-sm text-slate-300 font-medium">Total Actual Outflow</div>
+                  <div className="text-xs lg:text-sm text-slate-300 font-medium">Total Settled Outflow</div>
                   <div className="font-mono text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold text-emerald-400 tabular-nums">
                     {formatPHP(actualTotalWithdrawn)}
                   </div>
                   <div className="text-xs text-slate-400">
-                    ATM Cash + {qrLabel} (Auto-sum)
+                    Regular + Online Bills Paid
                   </div>
                 </div>
               </div>
@@ -446,7 +447,7 @@ export const MonthlySummary: React.FC<MonthlySummaryProps> = ({
             >
               <strong className="text-slate-800 dark:text-slate-100 text-xs lg:text-sm">Payment Outflow Clarity:</strong>
               <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                {metroLabel} is the ATM withdrawal to pay physical bills. {qrLabel} is the direct digital payment method for {lazadaLabel}. Together, they represent the total capital outflow with zero double-counting.
+                {metroLabel} covers housing, loans, utilities, meals, and variable items. {qrLabel} tracks online orders separately. Every expense row sums directly into Total with zero double-counting.
               </p>
             </div>
           </div>

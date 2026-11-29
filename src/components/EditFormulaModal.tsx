@@ -1,18 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { RowId, CellColumn, MonthData } from '../types/budget';
 import { evaluateFormulaInput } from '../utils/formula';
-import { formatPHP, parseNumericString } from '../utils/currency';
+import { formatPHP } from '../utils/currency';
 import { useCurrency } from '../hooks/useCurrency';
-import { isSharedPublicDeployment } from '../utils/storage';
+import { EXPENSE_SOURCE_ROW_IDS } from '../utils/computation';
+import { getEffectiveColumnOrderForMonth, isMonthlyKinsenasMerged } from '../utils/cellMerge';
 import {
-  FunctionSquare,
   X,
   Check,
   RotateCcw,
   AlertCircle,
-  HelpCircle,
   Calculator,
-  ExternalLink,
 } from 'lucide-react';
 
 interface EditFormulaModalProps {
@@ -40,17 +38,49 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
   const targetCol = column === 'monthly' ? 'monthly' : 'cutoff15th';
   const row = monthData.rows[rowId];
   const currentCell = row?.[targetCol];
+  const colOrder = useMemo(() => getEffectiveColumnOrderForMonth(monthData), [monthData]);
 
-  // Helper values for formula breakdowns
-  const houseVal = monthData.rows['rent']?.[targetCol]?.value || monthData.rows['rent']?.monthly?.value || 0;
-  const waterVal = monthData.rows['water_bill']?.[targetCol]?.value || monthData.rows['water_bill']?.monthly?.value || 0;
-  const gasVal = monthData.rows['gas']?.[targetCol]?.value || monthData.rows['gas']?.monthly?.value || 0;
-  const mealVal = monthData.rows['meal']?.[targetCol]?.value || monthData.rows['meal']?.monthly?.value || 0;
-  const othersVal = monthData.rows['others']?.[targetCol]?.value || monthData.rows['others']?.monthly?.value || 0;
-  const lazadaVal = monthData.rows['lazada']?.[targetCol]?.value || monthData.rows['lazada']?.monthly?.value || 0;
+  const { regularBillsTotal, onlineBillsTotal } = useMemo(() => {
+    let regular = 0;
+    let online = 0;
+    for (const [id, r] of Object.entries(monthData.rows)) {
+      if (!r) continue;
+      const isExpense =
+        r.rowType === 'expense' ||
+        r.isAutoMetrobank === true ||
+        EXPENSE_SOURCE_ROW_IDS.includes(id) ||
+        id.startsWith('loan_') ||
+        id.startsWith('lazada_');
+      if (!isExpense) continue;
 
-  const qrVal = monthData.rows['qr_ph']?.[targetCol]?.value || monthData.rows['qr_ph']?.monthly?.value || 0;
-  const metroVal = monthData.rows['metrobank']?.[targetCol]?.value || monthData.rows['metrobank']?.monthly?.value || 0;
+      const merged = isMonthlyKinsenasMerged(id, r, colOrder);
+      let val = 0;
+      if (merged) {
+        val =
+          (r.cutoff15th?.rawInput || '').trim() !== '' || (r.cutoff15th?.value || 0) !== 0
+            ? r.cutoff15th?.value || 0
+            : r.monthly?.value || 0;
+      } else if (targetCol === 'monthly') {
+        val = (r.monthly?.value || 0) > 0 ? r.monthly.value : r.cutoff15th?.value || 0;
+      } else {
+        val =
+          (r.cutoff15th?.value || 0) > 0
+            ? r.cutoff15th.value
+            : (r.monthly?.value || 0) > 0 && r.remarks !== 'Next Payroll' && r.remarks !== 'Deferred'
+            ? r.monthly.value
+            : 0;
+      }
+
+      const lowerLbl = (r.label || '').toLowerCase();
+      if (id === 'lazada' || id.startsWith('lazada_') || lowerLbl.includes('lazada') || lowerLbl.includes('shopee')) {
+        online += val;
+      } else {
+        regular += val;
+      }
+    }
+    return { regularBillsTotal: regular, onlineBillsTotal: online };
+  }, [monthData, colOrder, targetCol]);
+
   const totalVal = monthData.rows['total']?.[targetCol]?.value || monthData.rows['total']?.monthly?.value || 0;
   const salaryVal = monthData.rows['salary']?.[targetCol]?.value || monthData.rows['salary']?.monthly?.value || 0;
   const mp2Val = monthData.rows['mp2']?.[targetCol]?.value || monthData.rows['mp2']?.monthly?.value || 0;
@@ -62,12 +92,8 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
   // Determine standard default formula string for this row
   const defaultFormulaString = useMemo(() => {
     switch (rowId) {
-      case 'qr_ph':
-        return lazadaVal > 0 ? `=${lazadaVal.toFixed(2)}` : isSharedPublicDeployment() ? '=0' : '=1015.08';
-      case 'metrobank':
-        return `=${houseVal} + ${waterVal} + ${gasVal} + ${mealVal} + ${othersVal}`;
       case 'total':
-        return `=${qrVal.toFixed(2)} + ${metroVal.toFixed(2)}`;
+        return `=${regularBillsTotal.toFixed(2)} + ${onlineBillsTotal.toFixed(2)}`;
       case 'salary':
         return `=${baseSal.toFixed(2)} + ${prevBal.toFixed(2)}`;
       case 'balance':
@@ -75,20 +101,21 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
       default:
         return currentCell?.rawInput || '0';
     }
-  }, [rowId, lazadaVal, houseVal, waterVal, gasVal, mealVal, othersVal, qrVal, metroVal, totalVal, salaryVal, baseSal, prevBal, mp2Val, gotymeVal, currentCell]);
+  }, [rowId, regularBillsTotal, onlineBillsTotal, totalVal, salaryVal, baseSal, prevBal, mp2Val, gotymeVal, currentCell]);
 
   const [formulaInput, setFormulaInput] = useState<string>('');
 
   useEffect(() => {
     if (isOpen) {
-      const existing = currentCell?.formula || (currentCell?.rawInput?.startsWith('=') ? currentCell.rawInput : defaultFormulaString);
+      const existing =
+        currentCell?.formula ||
+        (currentCell?.rawInput?.startsWith('=') ? currentCell.rawInput : defaultFormulaString);
       setFormulaInput(existing);
     }
   }, [isOpen, currentCell, defaultFormulaString]);
 
   if (!isOpen) return null;
 
-  // Real-time evaluation of the user's formula
   const evalResult = evaluateFormulaInput(formulaInput);
 
   const handleApply = () => {
@@ -152,68 +179,22 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
               </span>
             </div>
 
-            {rowId === 'qr_ph' && (
-              <div className="space-y-1 text-slate-600 dark:text-slate-300">
-                <p className="text-[11px] lg:text-xs leading-relaxed">
-                  QR PH allocates digital funds to pay for Lazada orders directly.
-                </p>
-                <div className="flex justify-between items-center font-mono pt-1 text-[11px] lg:text-xs border-t border-slate-200 dark:border-slate-700">
-                  <span>Lazada Bill Amount:</span>
-                  <strong className="text-purple-700 dark:text-purple-400">{formatPHP(lazadaVal)}</strong>
-                </div>
-              </div>
-            )}
-
-            {rowId === 'metrobank' && (
-              <div className="space-y-1 text-slate-600 dark:text-slate-300">
-                <p className="text-[11px] lg:text-xs leading-relaxed">
-                  Metrobank is the auto-sum of physical ATM cash expenses (excluding Lazada):
-                </p>
-                <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] lg:text-xs pt-1 border-t border-slate-200 dark:border-slate-700">
-                  <div className="flex justify-between">
-                    <span>House / Rent:</span>
-                    <span className="font-semibold">{formatPHP(houseVal)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Water Bill:</span>
-                    <span className="font-semibold">{formatPHP(waterVal)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Gas:</span>
-                    <span className="font-semibold">{formatPHP(gasVal)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Meal:</span>
-                    <span className="font-semibold">{formatPHP(mealVal)}</span>
-                  </div>
-                  <div className="flex justify-between col-span-2 pt-0.5 border-t border-slate-100 dark:border-slate-700/60">
-                    <span>Others:</span>
-                    <span className="font-semibold">{formatPHP(othersVal)}</span>
-                  </div>
-                </div>
-                <div className="flex justify-between items-center font-mono pt-1 border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-bold">
-                  <span>Standard Auto-Sum:</span>
-                  <span className="text-blue-700 dark:text-blue-400">{formatPHP(metroVal)}</span>
-                </div>
-              </div>
-            )}
-
             {rowId === 'total' && (
               <div className="space-y-1 text-slate-600 dark:text-slate-300">
                 <p className="text-[11px] lg:text-xs leading-relaxed">
-                  Total is the combined sum of QR PH (digital payment) and Metrobank (ATM cash):
+                  Total automatically sums all active expense rows in this sheet:
                 </p>
                 <div className="space-y-0.5 font-mono text-[11px] lg:text-xs pt-1 border-t border-slate-200 dark:border-slate-700">
                   <div className="flex justify-between">
-                    <span>QR PH (Lazada):</span>
-                    <span className="font-semibold">{formatPHP(qrVal)}</span>
+                    <span>Cash &amp; Regular Bills:</span>
+                    <span className="font-semibold">{formatPHP(regularBillsTotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Metrobank (Cash):</span>
-                    <span className="font-semibold">{formatPHP(metroVal)}</span>
+                    <span>Online Shopping ({monthData.rows['lazada']?.label || 'Lazada'}):</span>
+                    <span className="font-semibold">{formatPHP(onlineBillsTotal)}</span>
                   </div>
                   <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-bold">
-                    <span>Total Obligations:</span>
+                    <span>Total Expenses:</span>
                     <span className="text-cyan-700 dark:text-cyan-400">{formatPHP(totalVal)}</span>
                   </div>
                 </div>
@@ -252,7 +233,7 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
                     className="w-full mt-1 inline-flex items-center justify-center gap-1.5 py-1.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 border border-rose-200 dark:border-rose-800 rounded-lg text-rose-800 dark:text-rose-300 font-semibold text-[11px] lg:text-xs transition-colors cursor-pointer"
                   >
                     <Calculator className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                    <span>Open Base Salary & Previous Balance Modal</span>
+                    <span>Open Base Salary &amp; Previous Balance Modal</span>
                   </button>
                 )}
               </div>
@@ -269,7 +250,7 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
                     <span className="font-semibold">{formatPHP(salaryVal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>2. Less Total (QR PH + Metrobank):</span>
+                    <span>2. Less Total (All Expenses):</span>
                     <span className="font-semibold text-rose-700 dark:text-rose-400">-{formatPHP(totalVal)}</span>
                   </div>
                   <div className="flex justify-between text-slate-400 dark:text-slate-500 pl-2">
@@ -378,30 +359,10 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
               {rowId === 'total' && (
                 <button
                   type="button"
-                  onClick={() => setFormulaInput(`=${qrVal.toFixed(2)} + ${metroVal.toFixed(2)}`)}
+                  onClick={() => setFormulaInput(`=${regularBillsTotal.toFixed(2)} + ${onlineBillsTotal.toFixed(2)}`)}
                   className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300/80 dark:border-slate-700 rounded-lg text-[10.5px] lg:text-xs font-mono text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                 >
-                  QR PH + Metrobank
-                </button>
-              )}
-
-              {rowId === 'metrobank' && (
-                <button
-                  type="button"
-                  onClick={() => setFormulaInput(`=${houseVal} + ${waterVal} + ${gasVal} + ${mealVal} + ${othersVal}`)}
-                  className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300/80 dark:border-slate-700 rounded-lg text-[10.5px] lg:text-xs font-mono text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
-                >
-                  House + Water + Gas + Meal + Others
-                </button>
-              )}
-
-              {rowId === 'qr_ph' && (
-                <button
-                  type="button"
-                  onClick={() => setFormulaInput(`=${lazadaVal.toFixed(2)}`)}
-                  className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300/80 dark:border-slate-700 rounded-lg text-[10.5px] lg:text-xs font-mono text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
-                >
-                  =Lazada ({formatPHP(lazadaVal)})
+                  All Bills + Online ({formatPHP(regularBillsTotal + onlineBillsTotal)})
                 </button>
               )}
 

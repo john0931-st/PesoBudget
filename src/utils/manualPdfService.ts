@@ -101,7 +101,7 @@ export function downloadUserManualPdf(): {
     subject: 'Searchable User Manual, Feature Guide, and New User Guidelines for PesoBudget',
     author: 'PesoBudget',
     keywords:
-      'PesoBudget, User Manual, Budget, Payroll, Monthly, Kinsenas, Merge, Unmerge, Formulas, QR PH, Metrobank, MP2, GoTyme, Balance, Cloud Backup, Portable, PDF, Offline',
+      'PesoBudget, User Manual, Budget, Payroll, Monthly, Kinsenas, Merge, Unmerge, Formulas, Lazada, Others, Total, MP2, GoTyme, Balance, Cloud Backup, Portable, PDF, Offline',
     creator: 'PesoBudget Application',
   });
 
@@ -305,7 +305,7 @@ export function downloadUserManualPdf(): {
             fg: [15, 23, 42],
           },
           {
-            label: 'QR PH',
+            label: 'Lazada / Others',
             m: 'PHP 1,250.00 (Merged)',
             k: '',
             r: 'Settled',
@@ -314,19 +314,10 @@ export function downloadUserManualPdf(): {
             fg: [49, 46, 129],
           },
           {
-            label: 'Metrobank (Cash Sum)',
-            m: 'PHP 12,400.00',
-            k: '',
-            r: 'PHP 12,400.00',
-            merged: true,
-            bg: [241, 245, 249],
-            fg: [15, 23, 42],
-          },
-          {
-            label: 'Total (Metrobank + QR)',
+            label: 'Total Expenses',
             m: 'PHP 13,650.00',
             k: '',
-            r: 'PHP 12,400.00',
+            r: 'Higher Expenses',
             merged: true,
             bg: [224, 242, 254],
             fg: [12, 74, 110],
@@ -335,7 +326,7 @@ export function downloadUserManualPdf(): {
             label: 'SALARY',
             m: 'PHP 38,000.00',
             k: '',
-            r: 'PHP 38,000.00',
+            r: 'Higher Salary',
             merged: true,
             bg: [237, 233, 254],
             fg: [76, 29, 149],
@@ -353,7 +344,7 @@ export function downloadUserManualPdf(): {
             label: 'BALANCE (Net Surplus)',
             m: 'PHP 14,350.00',
             k: '',
-            r: 'PHP 15,600.00',
+            r: 'Higher Balance',
             merged: true,
             bg: [209, 250, 229],
             fg: [6, 78, 59],
@@ -512,7 +503,7 @@ export function downloadUserManualPdf(): {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
         doc.setTextColor(15, 23, 42);
-        doc.text('B. Remarks Quick Picker & Withdrawn Cash', rightX + 8, topY + 13);
+        doc.text('B. Bill Remarks Picker & Auto Comparison', rightX + 8, topY + 13);
 
         // 3 Option Cards
         const optW = (panelW - 28) / 3;
@@ -536,20 +527,20 @@ export function downloadUserManualPdf(): {
           doc.text(opt.sub, ox + optW / 2, optY + 26, { align: 'center' });
         });
 
-        // Metrobank Actual Cash Withdrawn Box
+        // Automatic Summary Comparison Box
         doc.setFillColor(241, 245, 249);
         doc.setDrawColor(148, 163, 184);
         doc.roundedRect(rightX + 8, topY + 68, panelW - 16, 24, 3, 3, 'FD');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.2);
         doc.setTextColor(15, 23, 42);
-        doc.text('Metrobank Remarks (Actual Cash Withdrawn):', rightX + 14, topY + 78);
+        doc.text('Total, Salary & Balance Auto Remarks:', rightX + 14, topY + 78);
         doc.setFont('helvetica', 'normal');
-        doc.text('PHP 12,400.00   (Tracks real cash vs planned budget)', rightX + 14, topY + 87);
+        doc.text('Auto-compares vs previous sheet (Starting / Higher / Lower)', rightX + 14, topY + 87);
 
         doc.setFontSize(7);
         doc.setTextColor(71, 85, 105);
-        doc.text('Tap any bill Remarks cell to set status in one click', rightX + panelW / 2, topY + 102, {
+        doc.text('Tap any bill Remarks cell to set status; summary remarks update automatically', rightX + panelW / 2, topY + 102, {
           align: 'center',
         });
       }
@@ -669,71 +660,54 @@ export function downloadUserManualPdf(): {
         const innerX = marginX + 10;
         const boxH = 34;
 
-        // Top Row Flow: Cash Bills -> Metrobank + QR PH -> Total
-        const b1W = 132;
-        const b2W = 104;
-        const b3W = 92;
-        const b4W = 112;
+        // Top Row Flow: Regular Bills + Online Shopping -> Total Expenses
+        const b1W = 165;
+        const b2W = 145;
+        const b3W = 148;
 
-        // Box 1: Cash Bills
+        // Box 1: Cash & Utility Bills
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(148, 163, 184);
         doc.roundedRect(innerX, topY, b1W, boxH, 3, 3, 'FD');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.2);
         doc.setTextColor(15, 23, 42);
-        doc.text('Cash Obligations', innerX + 6, topY + 12);
+        doc.text('Regular & Utility Bills', innerX + 6, topY + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
-        doc.text('House, Loan, Water, Meal...', innerX + 6, topY + 23);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
-        doc.text('->', innerX + b1W + 4, topY + 19);
-
-        // Box 2: Metrobank
-        const x2 = innerX + b1W + 16;
-        doc.setFillColor(241, 245, 249);
-        doc.setDrawColor(100, 116, 139);
-        doc.roundedRect(x2, topY, b2W, boxH, 3, 3, 'FD');
-        doc.setFontSize(7.2);
-        doc.setTextColor(15, 23, 42);
-        doc.text('Metrobank', x2 + 6, topY + 12);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.2);
-        doc.text('Auto Cash Sum', x2 + 6, topY + 23);
+        doc.text('House, Loan, Water, Meal, Others...', innerX + 6, topY + 23);
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9);
-        doc.text('+', x2 + b2W + 4, topY + 19);
+        doc.text('+', innerX + b1W + 6, topY + 19);
 
-        // Box 3: QR PH
-        const x3 = x2 + b2W + 14;
+        // Box 2: Lazada / Online Shopping
+        const x2 = innerX + b1W + 18;
         doc.setFillColor(238, 242, 255);
         doc.setDrawColor(99, 102, 241);
-        doc.roundedRect(x3, topY, b3W, boxH, 3, 3, 'FD');
+        doc.roundedRect(x2, topY, b2W, boxH, 3, 3, 'FD');
         doc.setFontSize(7.2);
         doc.setTextColor(49, 46, 129);
-        doc.text('QR PH', x3 + 6, topY + 12);
+        doc.text('Lazada & Online (Merged)', x2 + 6, topY + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
-        doc.text('Digital / Online Pay', x3 + 6, topY + 23);
+        doc.text('E-Commerce & Digital Orders', x2 + 6, topY + 23);
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9);
-        doc.text('=', x3 + b3W + 4, topY + 19);
+        doc.text('=', x2 + b2W + 6, topY + 19);
 
-        // Box 4: Total
-        const x4 = x3 + b3W + 14;
+        // Box 3: Total
+        const x3 = x2 + b2W + 18;
         doc.setFillColor(224, 242, 254);
         doc.setDrawColor(2, 132, 199);
-        doc.roundedRect(x4, topY, b4W, boxH, 3, 3, 'FD');
+        doc.roundedRect(x3, topY, b3W, boxH, 3, 3, 'FD');
         doc.setFontSize(7.5);
         doc.setTextColor(12, 74, 110);
-        doc.text('Total Expenses', x4 + 6, topY + 12);
+        doc.text('Total Expenses (Auto)', x3 + 6, topY + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
-        doc.text('Metrobank + QR PH', x4 + 6, topY + 23);
+        doc.text('Direct Sum + Auto Remark vs Prev', x3 + 6, topY + 23);
 
         // Bottom Row Flow: (Salary - Total) - (MP2 + GoTyme) = Balance
         const botY = topY + 46;
@@ -922,7 +896,7 @@ export function downloadUserManualPdf(): {
   // --- Section 1: Introduction ---
   drawSectionHeading('1', 'Introduction');
   drawParagraph(
-    'PesoBudget is a financial spreadsheet workspace built specifically for Philippine payroll cycles, separating each month into Monthly and 15th Kinsenas cutoffs while keeping cash obligations, digital QR PH transfers, and savings aligned in real time.'
+    'PesoBudget is a financial spreadsheet workspace built specifically for Philippine payroll cycles, separating each month into Monthly and 15th Kinsenas cutoffs while keeping regular bills, merged online/miscellaneous expenses, and savings aligned in real time.'
   );
   drawParagraph(
     'Every sheet works offline on browsers, desktop, and mobile, with optional Google Firebase cloud synchronization, encrypted portable HTML exports, and native Excel and PDF reporting.'
@@ -1019,7 +993,7 @@ export function downloadUserManualPdf(): {
     },
     {
       feature: 'Edit Formula (fx)',
-      location: 'Active Cell Bar (QR PH to Balance)',
+      location: 'Active Cell Bar (Total to Balance)',
       explanation:
         'Opens a dedicated formula editor to review or customize calculations on summary rows safely.',
     },
@@ -1027,7 +1001,7 @@ export function downloadUserManualPdf(): {
       feature: 'Merge & Unmerge Cells',
       location: 'Active Cell Bar / Title 3-Dots Menu',
       explanation:
-        'Combines contiguous columns in a row into one span or splits merged summary cells back into separate Monthly and Kinsenas columns.',
+        'Combines contiguous columns in a row into one span (merged by default on Lazada, Others, and summary rows) or splits them into separate Monthly and Kinsenas columns.',
     },
     {
       feature: 'Where to Merge Picker',
@@ -1048,10 +1022,10 @@ export function downloadUserManualPdf(): {
         'Sets a bill to Settled when paid, Deferred when moved to the next payroll, or Clear (-) to leave status unset.',
     },
     {
-      feature: 'Withdrawn Cash Input',
-      location: 'Metrobank Remarks cell',
+      feature: 'Auto Comparison Remarks',
+      location: 'Total, SALARY & BALANCE Remarks',
       explanation:
-        'Records your actual ATM cash withdrawn so the Total and Balance remarks compare planned versus real spending.',
+        'Automatically labels Total, Salary, and Balance in a compact 2-line view (Starting, Higher, Lower, or Same) compared against your previous sheet without manual editing.',
     },
     {
       feature: 'Reorder Expense Rows',
@@ -1081,22 +1055,16 @@ export function downloadUserManualPdf(): {
 
   const autoCalcFunctions: FunctionDocRow[] = [
     {
-      feature: 'QR PH Row',
-      location: 'Table -> QR PH',
+      feature: 'Lazada & Others (Merged)',
+      location: 'Table -> Lazada / Others',
       explanation:
-        'Tracks digital and QR PH online expenses included automatically in your combined Total expenses.',
-    },
-    {
-      feature: 'Metrobank Row',
-      location: 'Table -> Metrobank',
-      explanation:
-        'Automatically sums physical cash expenses across House, Loans, Utilities, Meals, Load, and Others for ATM withdrawal.',
+        'Tracks online shopping and miscellaneous expenses in merged Monthly + Kinsenas spans that feed directly into Total expenses.',
     },
     {
       feature: 'Total Row',
       location: 'Table -> Total',
       explanation:
-        'Automatically adds Metrobank cash obligations and QR PH digital spending for each payroll cutoff.',
+        'Directly sums all monthly and cutoff expense rows and displays a 2-line automatic comparison remark (Starting Total, Higher Expenses, Lower Expenses, or Same Total).',
     },
     {
       feature: 'SALARY & Breakdown',
@@ -1262,7 +1230,7 @@ export function downloadUserManualPdf(): {
   // --- Section 4: Guidelines for New Users ---
   drawSectionHeading('4', 'Step-by-Step Guidelines for New Users');
   drawParagraph(
-    'Follow this recommended visual workflow when setting up your first budget sheet so every automatic Metrobank, QR PH, and balance calculation stays accurate from day one.'
+    'Follow this recommended visual workflow when setting up your first budget sheet so every automatic Total, Salary, and Ending Balance calculation stays accurate from day one.'
   );
   drawOnboardingStepsVisual();
 
@@ -1284,8 +1252,8 @@ export function downloadUserManualPdf(): {
     ],
     [
       'Step 4',
-      'Track QR PH, MP2 & GoTyme',
-      'Record digital spending in QR PH, locked savings in Pag-IBIG MP2, and withdrawable savings in GoTyme while tracking Ending Balance separately.',
+      'Track Lazada, Others, MP2 & GoTyme',
+      'Record merged online and miscellaneous spending in Lazada and Others, locked savings in Pag-IBIG MP2, and withdrawable savings in GoTyme while tracking Ending Balance separately.',
     ],
     [
       'Step 5',
@@ -1331,7 +1299,7 @@ export function downloadUserManualPdf(): {
   y += 14;
 
   const tips: string[] = [
-    '- Keep Metrobank-linked bills updated and use the centered Remarks Filter bar or Settle Unset shortcut to verify every obligation before cutoff.',
+    '- Keep your expense rows updated and use the centered Remarks Filter bar or Settle Unset shortcut to verify every obligation before cutoff while Total, Salary, and Balance comparison remarks update automatically.',
     '- Use the Undo/Redo arrows in the table title bar or press Ctrl+Z / Ctrl+Y to revert or reapply changes, alongside Arrow keys, Tab, and Enter/F2 for fast keyboard entry.',
     '- Rename any payment or savings row inline under PAYMENTS and PesoBudget updates that label across Summary, Charts, and Reports automatically.',
     '- When working offline on the public link, edits stay safely queued locally; upon reconnection, choose Upload & Sync Now so your offline edits replace older cloud data.',

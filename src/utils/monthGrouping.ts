@@ -6,7 +6,6 @@
  */
 
 import { MonthData, RowId } from '../types/budget';
-import { parseNumericString } from './currency';
 
 export interface CutoffSheetSummary {
   id: string;
@@ -125,8 +124,8 @@ export function extractDynamicRowLabels(
   };
 
   return {
-    metrobank: resolve('metrobank', 'Metrobank'),
-    qr_ph: resolve('qr_ph', 'QR PH'),
+    metrobank: 'Cash & Utility Bills',
+    qr_ph: resolve('lazada', 'Lazada'),
     total: resolve('total', 'Total'),
     salary: resolve('salary', 'SALARY'),
     balance: resolve('balance', 'BALANCE'),
@@ -261,6 +260,11 @@ export function computeCombinedMonthData(
     const { cutoffLabel } = extractMonthKey(sheet);
 
     let sheetExp = 0;
+    let sheetCashPlanned = 0;
+    let sheetOnlinePlanned = 0;
+    let sheetCashSettled = 0;
+    let sheetOnlineSettled = 0;
+
     STANDARD_EXPENSE_CATEGORIES.forEach((cat) => {
       const row = rows[cat.id as RowId];
       if (row) {
@@ -273,9 +277,18 @@ export function computeCombinedMonthData(
         categoryAmountMap[cat.id] = (categoryAmountMap[cat.id] || 0) + val;
         sheetExp += val;
 
+        const isOnlineCat = cat.id === 'lazada';
+        if (isOnlineCat) {
+          sheetOnlinePlanned += val;
+        } else {
+          sheetCashPlanned += val;
+        }
+
         if (row.remarks === 'OK' || row.remarks === 'Settled') {
           settledAmount += val;
           settledCount++;
+          if (isOnlineCat) sheetOnlineSettled += val;
+          else sheetCashSettled += val;
         } else if (row.remarks === 'Next Payroll' || row.remarks === 'Deferred') {
           nextPayrollAmount += val;
           nextPayrollCount++;
@@ -296,6 +309,18 @@ export function computeCombinedMonthData(
             (customRow.monthly?.value && !customRow.cutoff15th?.value ? customRow.monthly.value : 0);
           sheetExp += val;
 
+          const lowerLbl = (customRow.label || '').toLowerCase();
+          const isOnlineCustom =
+            rId.startsWith('lazada_') ||
+            lowerLbl.includes('lazada') ||
+            lowerLbl.includes('shopee') ||
+            lowerLbl.includes('online');
+          if (isOnlineCustom) {
+            sheetOnlinePlanned += val;
+          } else {
+            sheetCashPlanned += val;
+          }
+
           const normKey =
             (customRow.label || rId).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_') || rId;
           const customCatId = `custom_${normKey}`;
@@ -309,6 +334,8 @@ export function computeCombinedMonthData(
           if (customRow.remarks === 'OK' || customRow.remarks === 'Settled') {
             settledAmount += val;
             settledCount++;
+            if (isOnlineCustom) sheetOnlineSettled += val;
+            else sheetCashSettled += val;
           } else if (customRow.remarks === 'Next Payroll' || customRow.remarks === 'Deferred') {
             nextPayrollAmount += val;
             nextPayrollCount++;
@@ -322,16 +349,12 @@ export function computeCombinedMonthData(
     const finalSheetExp = sheetTotalVal > 0 ? sheetTotalVal : sheetExp;
     totalExpenses += finalSheetExp;
 
-    const metroVal = rows['metrobank']?.cutoff15th?.value || rows['metrobank']?.monthly?.value || 0;
-    const qrVal = rows['qr_ph']?.cutoff15th?.value || rows['qr_ph']?.monthly?.value || 0;
-    plannedMetrobank += metroVal;
-    plannedQrPh += qrVal;
+    plannedMetrobank += sheetCashPlanned;
+    plannedQrPh += sheetOnlinePlanned;
 
-    const actualQr = parseNumericString(rows['qr_ph']?.remarks || '0');
-    const actualMetro = parseNumericString(rows['metrobank']?.remarks || '0');
-    actualMetroCash += actualMetro;
-    actualQrPayment += actualQr;
-    const sheetWithdrawn = actualQr + actualMetro;
+    actualMetroCash += sheetCashSettled;
+    actualQrPayment += sheetOnlineSettled;
+    const sheetWithdrawn = sheetCashSettled + sheetOnlineSettled;
     actualTotalWithdrawn += sheetWithdrawn;
 
     const sheetMp2 = rows['mp2']?.cutoff15th?.value || rows['mp2']?.monthly?.value || 0;
@@ -354,7 +377,7 @@ export function computeCombinedMonthData(
       govSavings: sheetMp2,
       personalSavings: sheetGotyme + sheetBal,
       endingBalance: sheetBal,
-      metrobankSum: metroVal,
+      metrobankSum: sheetCashPlanned,
       withdrawnSum: sheetWithdrawn,
     });
   });

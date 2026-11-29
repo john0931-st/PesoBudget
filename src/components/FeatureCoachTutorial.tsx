@@ -86,7 +86,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Budget Sheet',
       title: 'Amount & Formula (=) Cell',
       whatItDoes:
-        'Stores monthly or 15th Kinsenas bill amounts and feeds live bank and balance calculations.',
+        'Stores monthly or 15th Kinsenas bill amounts (Lazada and Others merge Monthly + Kinsenas into one cell) and feeds Total Expenses and Balance live.',
       whatYouCanDo:
         'Tap once to select and reveal the floating action bar (Edit, Sticky Note, Merge/Unmerge, Move Row, Clear), or start typing with "=" (like =1250+450) for instant math.',
       preferredPlacement: 'bottom',
@@ -106,11 +106,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'sheet-salary-cell',
       targetId: 'coach-cell-salary',
       viewLabel: 'Budget Sheet',
-      title: 'Payroll & Ending Balance Engine',
+      title: 'Payroll, Totals & Auto Comparison Remarks',
       whatItDoes:
-        'Combines your base salary and carried previous balance, then deducts Total Bills, locked MP2, and withdrawable savings.',
+        'Combines base pay and carryover balance, deducts Total Bills, locked MP2, and withdrawable savings, and compares Total, SALARY, and BALANCE against your previous sheet.',
       whatYouCanDo:
-        'Tap SALARY (or choose Breakdown in the bottom action bar) to set pay per cutoff and carryover balance. TOTAL, METROBANK, and BALANCE recalculate live.',
+        'Tap SALARY (or Breakdown) to set pay and carryover. Total, SALARY, and BALANCE remarks update automatically in a compact 2-line view with no manual popup.',
       preferredPlacement: 'top',
     },
     {
@@ -154,7 +154,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Summary & Graphs · Page 1',
       title: 'Live Multi-Sheet KPI Cards',
       whatItDoes:
-        'Aggregates your active month into Total Bills, ATM Cash, Digital Payment, Locked Savings, and Liquid Reserve.',
+        'Aggregates your active month into Total Bills, Cash & Utility Bills, Online Shopping, Locked Savings, and Liquid Reserve.',
       whatYouCanDo:
         'Any row labels you rename on the Budget Sheet automatically update across these summary cards.',
       preferredPlacement: 'bottom',
@@ -226,9 +226,9 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Summary & Graphs · Page 4',
       title: 'Planned Channels & Execution Bar',
       whatItDoes:
-        'Compares planned cash withdrawals and QR PH digital payments against what you have actually withdrawn so far.',
+        'Compares planned regular bills and online shopping totals against what you have settled so far.',
       whatYouCanDo:
-        'Watch the execution variance bar turn emerald once your ATM cash and digital transfers match planned bills.',
+        'Watch the execution variance bar turn emerald once your settled bills match all planned obligations.',
       preferredPlacement: 'bottom',
     },
     {
@@ -344,7 +344,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Monthly Summary · Page 1',
       title: 'Zero-Variance Reconciled Ledger',
       whatItDoes:
-        'Reconciles gross payroll against ATM cash withdrawals, QR PH payments, locked MP2, and withdrawable savings.',
+        'Reconciles gross payroll against regular household bills, online shopping, locked MP2, and withdrawable savings.',
       whatYouCanDo:
         'Review your exact Ending Liquid Balance and verify every cutoff sheet reconciles cleanly with zero double-counting.',
       preferredPlacement: 'top',
@@ -379,11 +379,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'summary-p2-cards',
       targetId: 'coach-summary-p2-cards',
       viewLabel: 'Monthly Summary · Page 3',
-      title: 'ATM Cash vs Digital Transfer Channels',
+      title: 'Expense Channel Breakdown',
       whatItDoes:
-        'Breaks obligations down into physical cash to withdraw (Metrobank), digital transfers (QR PH), and combined total outflow.',
+        'Breaks obligations down into regular household & utility bills, online orders, and combined total outflow.',
       whatYouCanDo:
-        'Use these exact figures on payday so you withdraw the right cash amount and keep digital bills funded.',
+        'Use these figures on payday so you keep regular bills and online shopping orders funded.',
       preferredPlacement: 'bottom',
     },
     {
@@ -392,9 +392,9 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Monthly Summary · Page 3',
       title: 'Channel Clarity Guarantee',
       whatItDoes:
-        'Explains how items like Lazada/credit bills map to QR PH without being counted twice in your totals.',
+        'Explains how regular bills and online shopping rows like Lazada sum cleanly into Total without double-counting.',
       whatYouCanDo:
-        'Rename any bank or payment label in your Budget Sheet and this reconciliation note adapts automatically.',
+        'Rename any expense or savings label in your Budget Sheet and this reconciliation note adapts automatically.',
       preferredPlacement: 'top',
     },
   ],

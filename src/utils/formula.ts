@@ -12,6 +12,102 @@ export interface FormulaEvalResult {
   errorMessage?: string;
 }
 
+/**
+ * Finds the matching closing parenthesis for an opening '(' at openIdx.
+ */
+function findMatchingParen(str: string, openIdx: number): number {
+  let depth = 0;
+  for (let i = openIdx; i < str.length; i++) {
+    if (str[i] === '(') depth++;
+    else if (str[i] === ')') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Splits top-level comma-separated arguments inside SUM(...).
+ * Preserves thousand-separator commas like "1,200" when arguments are separated with ", "
+ * while also supporting compact "=SUM(100,200)".
+ */
+function splitSumArguments(inner: string): string[] {
+  const trimmed = inner.trim();
+  if (!trimmed) return [];
+
+  const hasCommaSpace = /,\s+/.test(trimmed);
+  const args: string[] = [];
+  let depth = 0;
+  let current = '';
+
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+
+    if (ch === ',' && depth === 0) {
+      const nextIsSpace = i + 1 < trimmed.length && /\s/.test(trimmed[i + 1]);
+      if (!hasCommaSpace || nextIsSpace) {
+        args.push(current.trim());
+        current = '';
+        continue;
+      }
+    }
+    current += ch;
+  }
+
+  if (current.trim()) {
+    args.push(current.trim());
+  }
+  return args;
+}
+
+/**
+ * Expands all SUM(...) calls (including nested SUM calls) into numeric values.
+ */
+function expandSumCalls(expr: string): string {
+  let current = expr;
+  const sumRegex = /\bSUM\s*\(/i;
+
+  for (let guard = 0; guard < 32; guard++) {
+    const match = sumRegex.exec(current);
+    if (!match) break;
+
+    const openParenIdx = current.indexOf('(', match.index);
+    const closeParenIdx = findMatchingParen(current, openParenIdx);
+    if (closeParenIdx === -1) {
+      throw new Error('Unclosed SUM( expression');
+    }
+
+    const innerRaw = current.slice(openParenIdx + 1, closeParenIdx);
+    // Recursively resolve nested SUM(...) inside innerRaw first
+    const innerExpanded = expandSumCalls(innerRaw);
+    const args = splitSumArguments(innerExpanded);
+
+    let sumTotal = 0;
+    for (const arg of args) {
+      const cleanedArg = arg
+        .replace(/(?:S\$|A\$|C\$|PHP|USD|EUR|GBP|JPY|SGD|AUD|CAD|KRW|AED)/gi, '')
+        .replace(/[₱$€£¥₩,]/g, '')
+        .trim();
+      if (!cleanedArg) continue;
+      if (!/^[\d\s\.\+\-\*\/\(\)]+$/.test(cleanedArg)) {
+        throw new Error(`Invalid expression in SUM(): ${arg}`);
+      }
+      sumTotal += parseAndEvaluate(cleanedArg);
+    }
+
+    const roundedSum = Math.round((sumTotal + Number.EPSILON) * 100) / 100;
+    current =
+      current.slice(0, match.index) +
+      `(${roundedSum})` +
+      current.slice(closeParenIdx + 1);
+  }
+
+  return current;
+}
+
 export function evaluateFormulaInput(rawInput: string): FormulaEvalResult {
   const trimmed = rawInput.trim();
 
@@ -26,6 +122,21 @@ export function evaluateFormulaInput(rawInput: string): FormulaEvalResult {
 
   const isFormula = trimmed.startsWith('=');
   let expression = isFormula ? trimmed.slice(1).trim() : trimmed;
+
+  // Expand Excel-style SUM(...) calls before stripping thousand commas
+  if (/\bSUM\s*\(/i.test(expression)) {
+    try {
+      expression = expandSumCalls(expression);
+    } catch (err) {
+      return {
+        value: 0,
+        isFormula,
+        isValid: false,
+        displayValue: rawInput,
+        errorMessage: err instanceof Error ? err.message : 'Invalid SUM() formula',
+      };
+    }
+  }
 
   // Clean expression: remove currency symbols and thousand commas
   expression = expression

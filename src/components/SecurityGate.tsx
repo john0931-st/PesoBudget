@@ -931,7 +931,7 @@ export const SecurityGate: React.FC<SecurityGateProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    Restore all your past months data (January to present) along with your Metrobank, Loan lines, and notes.
+                    Restore all your past months data (January to present) along with your bills, Loan lines, and notes.
                   </p>
                   <div className="mt-2.5 flex items-center justify-between text-[11px] text-blue-700 dark:text-blue-400 font-medium">
                     <span>Snapshot: {latestBackupTime}</span>
@@ -962,7 +962,7 @@ export const SecurityGate: React.FC<SecurityGateProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    Start fresh with a clean default 2026 Philippine Peso budget template (Metrobank, Rent, Utilities & GoTyme).
+                    Start fresh with a clean default 2026 Philippine Peso budget template (Rent, Utilities, Others, Lazada & GoTyme).
                   </p>
                   <div className="mt-2.5 flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
                     <span>Clean 2026 Setup</span>
