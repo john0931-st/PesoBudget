@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.7.1` (2026-11-29 · 11:46 AM PHT) — *Sheets & Templates & Workspace & Navigation Improvements*
+**Current Version:** `v2.8.0` (2026-11-29 · 5:05 PM PHT) — *New Features: Spreadsheet & Cells & Workspace & Navigation*
 
+- **v2.8.0** (2026-11-29 · 5:05 PM PHT) — **New Features: Spreadsheet & Cells & Workspace & Navigation**
+  - Added Cell Clipboard (core logic).
+  - Updated styling and cell colors for Total, Salary, Balance in the Budget Table.
+  - Updated Main Workspace computations and financial logic.
+  - Updated searchable User Manual (PDF) with visual diagrams and documentation (Multi-Cell Range Selection, Copy & Paste Across Sheets).
 - **v2.7.1** (2026-11-29 · 11:46 AM PHT) — **Sheets & Templates & Workspace & Navigation Improvements**
   - Updated Sheet Tabs styling and Light/Dark theme appearance.
   - Updated Main Workspace functionality and layout.
@@ -40,11 +45,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated Settings & Backups styling and Light/Dark theme appearance.
   - Updated searchable User Manual (PDF) with visual diagrams and documentation.
   - Updated application configuration and package dependencies.
-- **v2.6.0** (2026-11-26 · 6:03 PM PHT) — **New Features: Workspace & Navigation & Data Visualization**
-  - Added Feature Coach Tutorial (ui & components).
-  - Updated Main Workspace functionality and layout.
-  - Updated Charts & Analytics styling and Light/Dark theme appearance.
-  - Updated Monthly Summary styling and Light/Dark theme appearance.
 <!-- AUTO-RELEASE-END -->
 
 ---
