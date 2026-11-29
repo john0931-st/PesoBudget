@@ -84,11 +84,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'sheet-amount-formula',
       targetId: 'coach-cell-amount-formula',
       viewLabel: 'Budget Sheet',
-      title: 'Amount & Formula (=) Cell',
+      title: 'Amounts, Formulas (=) & Copy / Paste',
       whatItDoes:
-        'Stores monthly or 15th Kinsenas bill amounts (Lazada and Others merge Monthly + Kinsenas into one cell) and feeds Total Expenses and Balance live.',
+        'Stores monthly or 15th Kinsenas bill amounts (Lazada and Others merge Monthly + Kinsenas) with formulas, notes, and cross-sheet clipboard support.',
       whatYouCanDo:
-        'Tap once to select and reveal the floating action bar (Edit, Sticky Note, Merge/Unmerge, Move Row, Clear), or start typing with "=" (like =1250+450) for instant math.',
+        'Tap once to Edit, attach a Note, select a Range (Shift+Click / Arrows), and Copy (Ctrl+C) then switch sheets and Paste (Ctrl+V) with values, =formulas, and notes intact.',
       preferredPlacement: 'bottom',
     },
     {
@@ -99,7 +99,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       whatItDoes:
         'Tracks whether each expense is already paid or carried forward to the next cutoff.',
       whatYouCanDo:
-        'Tap any Remarks cell to mark a bill as Settled, Deferred (carries into your next clean sheet automatically), or Clear.',
+        'Tap Remarks to choose Settled, Deferred, Clear, or use Copy Remark / Paste Here. Shift+Click (or Range mode) includes Remarks in multi-cell Copy & Paste.',
       preferredPlacement: 'bottom',
     },
     {
@@ -117,11 +117,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'sheet-bottom-dock',
       targetId: 'coach-sheet-bottom-tabs',
       viewLabel: 'Budget Sheet',
-      title: 'Cutoff Tabs, Summary & Change Log',
+      title: 'Cutoff Tabs, Cross-Sheet Paste, Summary & Log',
       whatItDoes:
-        'Switches between monthly sheets, opens visual reports, and tracks your edit history.',
+        'Switches between monthly sheets (while keeping copied cells ready to paste), opens visual reports, and tracks your edit history.',
       whatYouCanDo:
-        'Tap a cutoff tab to switch sheets, tap its three dots to Rename/Duplicate/Delete, or open Summary & Graphs and Change Log to view their interactive guides.',
+        'Copy cells on one sheet, tap another sheet tab here, then tap a target cell and hit Paste (Ctrl+V). Open Summary & Graphs or Change Log anytime for their own guides.',
       preferredPlacement: 'top',
     },
   ],

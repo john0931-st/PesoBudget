@@ -464,15 +464,17 @@ export function createEmptyDefaultMonth(
  * If sheet name is "January 1 to 15" or "January 16-31", table title is "JANUARY",
  * fulfilling the user's rule that both 15-day sheets have the month as the table title.
  */
-export function getDefaultTableTitle(name: string): string {
+export function getDefaultTableTitle(name: string, fallbackYear?: number): string {
   const match = name.match(/^(january|february|march|april|may|june|july|august|september|october|november|december)\b/i);
   if (match) {
     const month = match[1].toUpperCase();
     const yearMatch = name.match(/\b(202[0-9]|203[0-5])\b/);
-    return yearMatch ? `${month} ${yearMatch[1]}` : month;
+    if (yearMatch) return `${month} ${yearMatch[1]}`;
+    return fallbackYear ? `${month} ${fallbackYear}` : month;
   }
   const stripped = name.replace(/\s*(1\s*[-–toTO]+\s*15|16\s*[-–toTO]+\s*\d{2})\b/i, '').trim();
-  return stripped ? stripped.toUpperCase() : name.toUpperCase();
+  const base = stripped ? stripped.toUpperCase() : name.toUpperCase();
+  return fallbackYear ? `${base} ${fallbackYear}` : base;
 }
 
 /**

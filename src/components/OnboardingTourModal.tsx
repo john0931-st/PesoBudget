@@ -63,13 +63,13 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'shortcuts',
     badge: 'Speed & Precision',
-    title: 'Inline Editing & Instant Ctrl+Z / Ctrl+Y Undo',
+    title: 'Copy & Paste Across Sheets, Range Select & Undo/Redo',
     description:
-      'Tap any cell once to reveal quick actions, or navigate rapidly using Arrow keys and Tab. Start any numeric cell with "=" (e.g., =1250+450) for live spreadsheet math.',
+      'Tap any cell once for quick actions, select multiple cells via Range or Shift+Click/Arrows, and Copy (Ctrl+C) & Paste (Ctrl+V) across any sheet keeping values, =formulas, sticky notes, and remarks.',
     highlights: [
-      'Press Enter or F2 (or double-click) to edit amounts, labels, and column titles',
-      'Press Ctrl+Z anytime to Undo edits and Ctrl+Y (or Cmd+Shift+Z) to Redo',
-      'Add custom rows, reorder bills, merge/unmerge cutoffs (Lazada & Others come merged by default), and attach cell sticky notes',
+      'Press Enter or F2 (or double-click) to edit amounts (start with "=" for math), labels, and headers',
+      'Copy a single cell or Range (Shift+Click or Range button), switch to another sheet, and Paste with values, formulas, notes & remarks intact',
+      'Press Ctrl+Z anytime to Undo edits (including pastes), Ctrl+Y to Redo, merge/unmerge cutoffs, or attach cell sticky notes',
     ],
     icon: Keyboard,
     accentClass: 'bg-sky-600 text-white',

@@ -54,7 +54,18 @@ import {
   TrendingUp,
   TrendingDown,
   Minus,
+  Copy,
+  ClipboardPaste,
+  Scan,
 } from 'lucide-react';
+import {
+  CellClipboardPayload,
+  CellCoord,
+  CellSelectionRange,
+  normalizeSelectionRect,
+  buildCellClipboardPayload,
+  parseExternalClipboardToPayload,
+} from '../utils/cellClipboard';
 
 interface BudgetTableProps {
   monthData: MonthData;
@@ -120,6 +131,15 @@ interface BudgetTableProps {
   onUndo?: () => void;
   onRedo?: () => void;
   onBatchUpdateRemarks?: (rowIds: RowId[], remarksValue: string) => void;
+  cellClipboard?: CellClipboardPayload | null;
+  onCopyCells?: (payload: CellClipboardPayload) => void;
+  onPasteCells?: (
+    targetAnchor: CellCoord,
+    targetSelectionRange: CellSelectionRange | null,
+    displayedRowOrder: RowId[],
+    externalPayload?: CellClipboardPayload | null
+  ) => void;
+  onClearClipboard?: () => void;
 }
 
 const DEFAULT_COLUMN_ORDER = ['payments', 'monthly', 'cutoff15th', 'remarks'];
@@ -154,6 +174,10 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   onUndo,
   onRedo,
   onBatchUpdateRemarks,
+  cellClipboard = null,
+  onCopyCells,
+  onPasteCells,
+  onClearClipboard,
 }) => {
   const { currency } = useCurrency();
   const currencySymbolClean = currency.symbol.trim();
@@ -188,9 +212,23 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   // Remarks status filter chip ('all' | 'settled' | 'deferred' | 'unset')
   const [remarksFilter, setRemarksFilter] = useState<'all' | 'settled' | 'deferred' | 'unset'>('all');
 
+  // Multi-cell range selection & Copy/Paste support
+  const [rangeFocus, setRangeFocus] = useState<CellCoord | null>(null);
+  const [isRangeSelectMode, setIsRangeSelectMode] = useState(false);
+  const lastPasteEventTimeRef = useRef<number>(0);
+
   useEffect(() => {
     setRemarksFilter('all');
+    setRangeFocus(null);
+    setIsRangeSelectMode(false);
   }, [monthData.id]);
+
+  useEffect(() => {
+    if (!activeCell) {
+      setRangeFocus(null);
+      setIsRangeSelectMode(false);
+    }
+  }, [activeCell]);
 
   // Editable column headers state (supports standard & custom columns)
   const [editingHeader, setEditingHeader] = useState<string | null>(null);
@@ -525,13 +563,23 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   /**
    * Cell Click:
    * Selects cell cleanly without blocking modal popups.
+   * Supports Shift+Click or mobile Range toggle to extend selection across cells.
    * If clicking an already selected editable cell, immediately enters inline edit mode!
    */
   const handleCellClick = (
     rowId: RowId,
     column: CellColumn,
-    row: BudgetRowState
+    row: BudgetRowState,
+    e?: React.MouseEvent
   ) => {
+    if (activeCell && (e?.shiftKey || isRangeSelectMode)) {
+      setRangeFocus({ rowId, column });
+      setIsRangeSelectMode(false);
+      return;
+    }
+
+    setRangeFocus(null);
+
     // If clicking Remarks on any unmerged non-summary row, open sleek modern 3-option popover
     const isSummaryRemarks = ['total', 'salary', 'balance'].includes(rowId);
     if (column === 'remarks' && !isSummaryRemarks) {
@@ -594,8 +642,17 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
     rowId: RowId,
     row: BudgetRowState,
     primaryCol: CellColumn,
-    mergedCols: CellColumn[]
+    mergedCols: CellColumn[],
+    e?: React.MouseEvent
   ) => {
+    if (activeCell && (e?.shiftKey || isRangeSelectMode)) {
+      setRangeFocus({ rowId, column: primaryCol });
+      setIsRangeSelectMode(false);
+      return;
+    }
+
+    setRangeFocus(null);
+
     const meta = getCellMeta(rowId, primaryCol, row);
     const fallbackInput =
       meta.rawInput ||
@@ -694,6 +751,83 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
     return preferred || displayedRowOrder[0] || null;
   }, [displayedRowOrder, coreNonExpenseSet, rows]);
 
+  const activeSelectionRange: CellSelectionRange | null = useMemo(() => {
+    if (!activeCell) return null;
+    return {
+      anchorRowId: activeCell.rowId as RowId,
+      anchorCol: activeCell.column,
+      focusRowId: rangeFocus ? rangeFocus.rowId : (activeCell.rowId as RowId),
+      focusCol: rangeFocus ? rangeFocus.column : activeCell.column,
+    };
+  }, [activeCell, rangeFocus]);
+
+  const selectionRect = useMemo(() => {
+    if (!activeSelectionRange) return null;
+    return normalizeSelectionRect(activeSelectionRange, displayedRowOrder, effectiveColumnOrder);
+  }, [activeSelectionRange, displayedRowOrder, effectiveColumnOrder]);
+
+  const isMultiCellSelection = Boolean(
+    selectionRect && (selectionRect.rowCount > 1 || selectionRect.colCount > 1)
+  );
+
+  const isCellInRange = (rowId: RowId, colId: CellColumn, mergeCols?: CellColumn[]): boolean => {
+    if (!selectionRect) return false;
+    const rIdx = displayedRowOrder.indexOf(rowId);
+    if (rIdx === -1 || rIdx < selectionRect.minRowIdx || rIdx > selectionRect.maxRowIdx) {
+      return false;
+    }
+    const colsToCheck = mergeCols && mergeCols.length > 0 ? mergeCols : [colId];
+    return colsToCheck.some((mc) => {
+      const cIdx = effectiveColumnOrder.indexOf(mc);
+      return cIdx !== -1 && cIdx >= selectionRect.minColIdx && cIdx <= selectionRect.maxColIdx;
+    });
+  };
+
+  const copiedSourceCoordsSet = useMemo(() => {
+    const set = new Set<string>();
+    if (!cellClipboard || cellClipboard.sourceSheetId !== monthData.id) return set;
+    for (const c of cellClipboard.cells) {
+      if (!c.isMergedShadow) {
+        set.add(`${c.sourceRowId}::${c.sourceColumn}`);
+      }
+    }
+    return set;
+  }, [cellClipboard, monthData.id]);
+
+  const isCellCopiedSource = (rowId: RowId, colId: CellColumn, mergeCols?: CellColumn[]): boolean => {
+    if (copiedSourceCoordsSet.size === 0) return false;
+    if (copiedSourceCoordsSet.has(`${rowId}::${colId}`)) return true;
+    if (mergeCols && mergeCols.some((mc) => copiedSourceCoordsSet.has(`${rowId}::${mc}`))) {
+      return true;
+    }
+    return false;
+  };
+
+  const triggerCopySelection = (explicitRange?: CellSelectionRange): CellClipboardPayload | null => {
+    if (!onCopyCells) return null;
+    const rangeToUse = explicitRange || activeSelectionRange;
+    if (!rangeToUse) return null;
+    const payload = buildCellClipboardPayload(
+      monthData,
+      rangeToUse,
+      displayedRowOrder,
+      effectiveColumnOrder
+    );
+    if (payload) {
+      onCopyCells(payload);
+    }
+    return payload;
+  };
+
+  const triggerPasteAtActive = (externalPayload?: CellClipboardPayload | null) => {
+    if (!onPasteCells || !activeCell) return;
+    const anchor: CellCoord = {
+      rowId: activeCell.rowId as RowId,
+      column: activeCell.column,
+    };
+    onPasteCells(anchor, activeSelectionRange, displayedRowOrder, externalPayload);
+  };
+
   /**
    * Selects a specific grid coordinate safely without triggering Remarks popup interruptions
    */
@@ -789,7 +923,35 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   };
 
   /**
-   * 4-way Arrow, Tab, Enter/F2, and Escape keyboard navigation when a grid cell is selected (not inline-editing)
+   * Extends rectangular selection focus during Shift + Arrow navigation
+   */
+  const moveRangeFocus = (dy: number, dx: number) => {
+    if (!activeCell) return;
+    const currentFocus = rangeFocus || {
+      rowId: activeCell.rowId as RowId,
+      column: activeCell.column,
+    };
+    const rIdx = displayedRowOrder.indexOf(currentFocus.rowId);
+    const cIdx = effectiveColumnOrder.indexOf(currentFocus.column);
+    if (rIdx === -1 || cIdx === -1) return;
+
+    const nextR = Math.max(0, Math.min(displayedRowOrder.length - 1, rIdx + dy));
+    const nextC = Math.max(0, Math.min(effectiveColumnOrder.length - 1, cIdx + dx));
+    const nextRowId = displayedRowOrder[nextR];
+    const nextCol = effectiveColumnOrder[nextC];
+    if (nextRowId && nextCol) {
+      setRangeFocus({ rowId: nextRowId, column: nextCol });
+      requestAnimationFrame(() => {
+        const cellEl = tableScrollRef.current?.querySelector(
+          `[data-cell-key="${CSS.escape(`${nextRowId}::${nextCol}`)}"]`
+        ) as HTMLElement | null;
+        cellEl?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+    }
+  };
+
+  /**
+   * 4-way Arrow, Shift+Arrow range selection, Tab, Enter/F2, Ctrl+C/V Copy-Paste, and Escape keyboard navigation
    */
   useEffect(() => {
     if (
@@ -809,36 +971,83 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
       return;
     }
 
+    const isEditableDomTarget = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return Boolean(
+        el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.tagName === 'SELECT' ||
+            el.isContentEditable)
+      );
+    };
+
     const handleGridKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
+      if (isEditableDomTarget(e.target)) return;
+
+      // Ctrl+C / Cmd+C (Copy selected cell or multi-cell range)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'c') {
+        const payload = triggerCopySelection();
+        if (payload) {
+          e.preventDefault();
+        }
         return;
       }
 
+      // Ctrl+V / Cmd+V fallback (only triggers if native paste event doesn't fire within 20ms)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'v') {
+        if (cellClipboard && onPasteCells) {
+          const dispatchedAt = Date.now();
+          setTimeout(() => {
+            if (lastPasteEventTimeRef.current < dispatchedAt) {
+              triggerPasteAtActive();
+            }
+          }, 20);
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        moveSelection(-1, 0, activeCell.rowId, activeCell.column);
+        if (e.shiftKey) {
+          moveRangeFocus(-1, 0);
+        } else {
+          setRangeFocus(null);
+          moveSelection(-1, 0, activeCell.rowId, activeCell.column);
+        }
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        moveSelection(1, 0, activeCell.rowId, activeCell.column);
+        if (e.shiftKey) {
+          moveRangeFocus(1, 0);
+        } else {
+          setRangeFocus(null);
+          moveSelection(1, 0, activeCell.rowId, activeCell.column);
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        moveSelection(0, -1, activeCell.rowId, activeCell.column);
+        if (e.shiftKey) {
+          moveRangeFocus(0, -1);
+        } else {
+          setRangeFocus(null);
+          moveSelection(0, -1, activeCell.rowId, activeCell.column);
+        }
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        moveSelection(0, 1, activeCell.rowId, activeCell.column);
+        if (e.shiftKey) {
+          moveRangeFocus(0, 1);
+        } else {
+          setRangeFocus(null);
+          moveSelection(0, 1, activeCell.rowId, activeCell.column);
+        }
       } else if (e.key === 'Tab') {
         e.preventDefault();
+        setRangeFocus(null);
         moveSelection(0, e.shiftKey ? -1 : 1, activeCell.rowId, activeCell.column);
       } else if (e.key === 'Enter' || e.key === 'F2') {
         e.preventDefault();
+        setRangeFocus(null);
         const currentRow = rows[activeCell.rowId];
         if (!currentRow) return;
         if (activeCell.column === 'payments') {
@@ -876,12 +1085,56 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
-        onSelectCell(null as any, null as any, '', '');
+        if (isRangeSelectMode || isMultiCellSelection) {
+          setRangeFocus(null);
+          setIsRangeSelectMode(false);
+        } else {
+          onSelectCell(null as any, null as any, '', '');
+        }
+      }
+    };
+
+    const handleNativeCopy = (e: ClipboardEvent) => {
+      if (isEditableDomTarget(e.target)) return;
+      const selectionText = window.getSelection()?.toString() || '';
+      if (selectionText.trim()) return;
+      const payload = triggerCopySelection();
+      if (payload && e.clipboardData) {
+        e.clipboardData.setData('text/plain', payload.plainText);
+        e.preventDefault();
+      }
+    };
+
+    const handleNativePaste = (e: ClipboardEvent) => {
+      if (isEditableDomTarget(e.target)) return;
+      lastPasteEventTimeRef.current = Date.now();
+      const clipText = e.clipboardData?.getData('text/plain') || '';
+      const trimmedClip = clipText.trim();
+      const trimmedInternal = (cellClipboard?.plainText || '').trim();
+
+      if (cellClipboard && (!trimmedClip || trimmedClip === trimmedInternal)) {
+        e.preventDefault();
+        triggerPasteAtActive();
+        return;
+      }
+
+      if (trimmedClip) {
+        const externalPayload = parseExternalClipboardToPayload(clipText);
+        if (externalPayload) {
+          e.preventDefault();
+          triggerPasteAtActive(externalPayload);
+        }
       }
     };
 
     window.addEventListener('keydown', handleGridKeyDown);
-    return () => window.removeEventListener('keydown', handleGridKeyDown);
+    window.addEventListener('copy', handleNativeCopy);
+    window.addEventListener('paste', handleNativePaste);
+    return () => {
+      window.removeEventListener('keydown', handleGridKeyDown);
+      window.removeEventListener('copy', handleNativeCopy);
+      window.removeEventListener('paste', handleNativePaste);
+    };
   });
 
   /**
@@ -1362,6 +1615,43 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
               <span>Settle {expenseRemarksStats.unsetCashRowIds.length} Unset</span>
             </button>
           )}
+
+          {cellClipboard && (
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border border-sky-300/80 dark:border-sky-800/80 font-medium">
+              <Copy className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+              <span className="truncate max-w-[160px] sm:max-w-[230px]" title={`${cellClipboard.summaryLabel} copied from ${cellClipboard.sourceSheetName}`}>
+                Copied: <strong>{cellClipboard.summaryLabel}</strong>
+                {cellClipboard.formulasCount > 0 ? ` · ${cellClipboard.formulasCount} fx` : ''}
+                {cellClipboard.notesCount > 0 ? ` · ${cellClipboard.notesCount} note${cellClipboard.notesCount > 1 ? 's' : ''}` : ''}
+              </span>
+              {activeCell && onPasteCells ? (
+                <button
+                  type="button"
+                  onClick={() => triggerPasteAtActive()}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-bold text-[10px] transition-colors cursor-pointer"
+                  title="Paste into selected cell or range (Ctrl+V)"
+                >
+                  <ClipboardPaste className="w-2.5 h-2.5" />
+                  <span>Paste</span>
+                </button>
+              ) : (
+                <span className="text-[10px] text-sky-700/85 dark:text-sky-300/80 hidden sm:inline">
+                  · Tap cell &amp; Paste (Ctrl+V)
+                </span>
+              )}
+              {onClearClipboard && (
+                <button
+                  type="button"
+                  onClick={onClearClipboard}
+                  className="p-0.5 rounded hover:bg-sky-200/70 dark:hover:bg-sky-800/70 text-sky-700 dark:text-sky-300 cursor-pointer"
+                  title="Clear copied cells"
+                  aria-label="Clear clipboard"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Dynamic Header & Body Columns (Vertical Scroll Only - Zero Horizontal Scroll) */}
@@ -1553,12 +1843,39 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                   labelTextClass = 'text-teal-950 dark:text-teal-100 font-bold';
                 }
 
-                const getSelectedCellClass = (selected: boolean) => {
-                  if (!selected) return '';
-                  if (isSpecialFillRow) {
-                    return 'ring-2 ring-slate-800 dark:ring-white ring-inset bg-black/[0.04] dark:bg-white/[0.08]';
+                const getSelectedCellClass = (
+                  selected: boolean,
+                  inRange = false,
+                  copiedSource = false
+                ) => {
+                  const classes: string[] = [];
+                  if (selected) {
+                    if (isSpecialFillRow) {
+                      classes.push(
+                        'ring-2 ring-slate-800 dark:ring-white ring-inset bg-black/[0.04] dark:bg-white/[0.08]'
+                      );
+                    } else {
+                      classes.push(
+                        'ring-2 ring-emerald-600 dark:ring-emerald-400 ring-inset bg-emerald-50/45 dark:bg-emerald-950/35'
+                      );
+                    }
+                  } else if (inRange) {
+                    if (isSpecialFillRow) {
+                      classes.push(
+                        'ring-1 ring-slate-700/80 dark:ring-white/80 ring-inset bg-black/[0.04] dark:bg-white/[0.08]'
+                      );
+                    } else {
+                      classes.push(
+                        'ring-1 ring-emerald-500/80 dark:ring-emerald-400/75 ring-inset bg-emerald-50/75 dark:bg-emerald-950/50'
+                      );
+                    }
                   }
-                  return 'ring-2 ring-emerald-600 dark:ring-emerald-400 ring-inset bg-emerald-50/45 dark:bg-emerald-950/35';
+                  if (copiedSource) {
+                    classes.push(
+                      'outline-2 outline-dashed outline-sky-500/85 dark:outline-sky-400/85 -outline-offset-2'
+                    );
+                  }
+                  return classes.join(' ');
                 };
 
                 const rowMergeRanges = getEffectiveRowMergeRanges(rowId, row, effectiveColumnOrder);
@@ -1692,10 +2009,12 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                               data-coach-target={
                                 rowId === firstCoachExpenseRowId ? 'coach-cell-payment-label' : undefined
                               }
-                              onClick={() => handleCellClick(rowId, 'payments', row)}
+                              onClick={(e) => handleCellClick(rowId, 'payments', row, e)}
                               onDoubleClick={() => handleCellDoubleClick(rowId, 'payments', row)}
                               className={`${adaptive.cellPad} ${borderRightClass} align-middle relative group cursor-pointer select-none overflow-hidden ${getSelectedCellClass(
-                                isSelectedPayments
+                                isSelectedPayments,
+                                isCellInRange(rowId, 'payments'),
+                                isCellCopiedSource(rowId, 'payments')
                               )}`}
                             >
                               {renderModernNoteIndicator(row.labelNote, rowId, 'payments', `${row.label} (Payment)`)}
@@ -1803,8 +2122,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                               title={`Merged cell: ${activeMerge.columns
                                 .map(getColumnDisplayLabel)
                                 .join(' + ')}`}
-                              onClick={() =>
-                                handleMergedCellClick(rowId, row, primaryCol, activeMerge.columns)
+                              onClick={(e) =>
+                                handleMergedCellClick(rowId, row, primaryCol, activeMerge.columns, e)
                               }
                               onDoubleClick={() =>
                                 handleMergedCellDoubleClick(rowId, row, primaryCol)
@@ -1817,7 +2136,11 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                 mergedEndIsLast ? '' : 'border-r border-slate-200/80 dark:border-slate-800/85'
                               } align-middle relative cursor-pointer select-none overflow-hidden ${
                                 isPrimaryCurrency ? 'text-right font-medium' : 'text-center font-medium'
-                              } ${getSelectedCellClass(isSelectedThisMerge)}`}
+                              } ${getSelectedCellClass(
+                                isSelectedThisMerge,
+                                isCellInRange(rowId, primaryCol, activeMerge.columns),
+                                isCellCopiedSource(rowId, primaryCol, activeMerge.columns)
+                              )}`}
                             >
                               {renderModernNoteIndicator(mergedNote, rowId, primaryCol, mergedTitle)}
 
@@ -1931,10 +2254,12 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                   ? 'coach-cell-salary'
                                   : undefined
                               }
-                              onClick={() => handleCellClick(rowId, 'monthly', row)}
+                              onClick={(e) => handleCellClick(rowId, 'monthly', row, e)}
                               onDoubleClick={() => handleCellDoubleClick(rowId, 'monthly', row)}
                               className={`${adaptive.cellPad} ${borderRightClass} align-middle relative cursor-pointer select-none text-right font-medium overflow-hidden ${getSelectedCellClass(
-                                isSelectedMonthly
+                                isSelectedMonthly,
+                                isCellInRange(rowId, 'monthly'),
+                                isCellCopiedSource(rowId, 'monthly')
                               )}`}
                             >
                               {renderModernNoteIndicator(row.monthly?.note, rowId, 'monthly', `${row.label} (Monthly)`)}
@@ -1986,10 +2311,12 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                     : undefined
                                   : undefined
                               }
-                              onClick={() => handleCellClick(rowId, 'cutoff15th', row)}
+                              onClick={(e) => handleCellClick(rowId, 'cutoff15th', row, e)}
                               onDoubleClick={() => handleCellDoubleClick(rowId, 'cutoff15th', row)}
                               className={`${adaptive.cellPad} ${borderRightClass} align-middle relative cursor-pointer select-none text-right font-medium overflow-hidden ${getSelectedCellClass(
-                                isSelectedKinsenas
+                                isSelectedKinsenas,
+                                isCellInRange(rowId, 'cutoff15th'),
+                                isCellCopiedSource(rowId, 'cutoff15th')
                               )}`}
                             >
                               {renderModernNoteIndicator(row.cutoff15th?.note, rowId, 'cutoff15th', `${row.label} (Kinsenas)`)}
@@ -2034,13 +2361,15 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                               data-coach-target={
                                 rowId === firstCoachExpenseRowId ? 'coach-cell-remarks-status' : undefined
                               }
-                              onClick={() => handleCellClick(rowId, 'remarks', row)}
+                              onClick={(e) => handleCellClick(rowId, 'remarks', row, e)}
                               className={`${
                                 ['total', 'salary', 'balance'].includes(rowId)
                                   ? adaptive.comparisonRemarkPad
                                   : adaptive.cellPad
                               } ${borderRightClass} align-middle text-center relative overflow-hidden ${getSelectedCellClass(
-                                isSelectedRemarks
+                                isSelectedRemarks,
+                                isCellInRange(rowId, 'remarks'),
+                                isCellCopiedSource(rowId, 'remarks')
                               )}`}
                             >
                               {renderModernNoteIndicator(row.remarksNote, rowId, 'remarks', `${row.label} (Remarks)`)}
@@ -2049,6 +2378,12 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                                 <div
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    if (activeCell && (e.shiftKey || isRangeSelectMode)) {
+                                      setRangeFocus({ rowId, column: 'remarks' });
+                                      setIsRangeSelectMode(false);
+                                      return;
+                                    }
+                                    setRangeFocus(null);
                                     onSelectCell(null as any, null as any, '', '');
                                     setRemarksPopupTarget({
                                       rowId,
@@ -2105,11 +2440,15 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                           <td
                             key={colId}
                             data-cell-key={`${rowId}::${colId}`}
-                            onClick={() => handleCellClick(rowId, colId, row)}
+                            onClick={(e) => handleCellClick(rowId, colId, row, e)}
                             onDoubleClick={() => handleCellDoubleClick(rowId, colId, row)}
                             className={`${adaptive.cellPad} ${borderRightClass} align-middle relative cursor-pointer select-none overflow-hidden ${
                               customCol.type === 'currency' ? 'text-right font-medium' : 'text-center font-normal'
-                            } ${getSelectedCellClass(isSelectedCustom)}`}
+                            } ${getSelectedCellClass(
+                              isSelectedCustom,
+                              isCellInRange(rowId, colId),
+                              isCellCopiedSource(rowId, colId)
+                            )}`}
                           >
                             {renderModernNoteIndicator(
                               customCell?.note,
@@ -2192,220 +2531,298 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
 
             return (
               <>
-                {/* Title box: Hidden for formula rows (total, salary, balance) on monthly/cutoff15th */}
-                {(!['total', 'salary', 'balance'].includes(activeCell.rowId) ||
+                {/* Title box: Hidden for single formula rows (total, salary, balance) on monthly/cutoff15th unless multi-cell range */}
+                {(isMultiCellSelection ||
+                  !['total', 'salary', 'balance'].includes(activeCell.rowId) ||
                   Boolean(customColMap[activeCell.column]) ||
                   Boolean(activeMergeMatch)) && (
                   <div className="flex items-center gap-1.5 max-w-[170px] sm:max-w-[230px] lg:max-w-[300px] truncate pr-2 border-r border-slate-700 dark:border-slate-600">
-                    {activeMergeMatch ? (
-                      <span className="text-[11px] sm:text-xs text-sky-400 font-mono uppercase font-bold shrink-0">
-                        Merged:
-                      </span>
-                    ) : activeCell.column === 'payments' ? (
-                      <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
-                        Item:
-                      </span>
-                    ) : activeCell.column === 'remarks' ? (
-                      <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
-                        Remarks:
-                      </span>
-                    ) : customColMap[activeCell.column] ? (
-                      <span className="text-[11px] sm:text-xs text-sky-400 font-mono uppercase font-bold truncate max-w-[90px]">
-                        {customColMap[activeCell.column].label}:
-                      </span>
-                    ) : null}
-                    <span className="font-semibold text-slate-100 truncate text-xs sm:text-[13px] lg:text-sm">
-                      {activeCell.rowLabel}
-                    </span>
+                    {isMultiCellSelection && selectionRect ? (
+                      <>
+                        <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
+                          Range:
+                        </span>
+                        <span className="font-semibold text-slate-100 truncate text-xs sm:text-[13px] lg:text-sm">
+                          {selectionRect.rowCount}×{selectionRect.colCount} Cells
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {activeMergeMatch ? (
+                          <span className="text-[11px] sm:text-xs text-sky-400 font-mono uppercase font-bold shrink-0">
+                            Merged:
+                          </span>
+                        ) : activeCell.column === 'payments' ? (
+                          <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
+                            Item:
+                          </span>
+                        ) : activeCell.column === 'remarks' ? (
+                          <span className="text-[11px] sm:text-xs text-emerald-400 font-mono uppercase font-bold shrink-0">
+                            Remarks:
+                          </span>
+                        ) : customColMap[activeCell.column] ? (
+                          <span className="text-[11px] sm:text-xs text-sky-400 font-mono uppercase font-bold truncate max-w-[90px]">
+                            {customColMap[activeCell.column].label}:
+                          </span>
+                        ) : null}
+                        <span className="font-semibold text-slate-100 truncate text-xs sm:text-[13px] lg:text-sm">
+                          {activeCell.rowLabel}
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
 
-                {/* Edit Formula button for Total, Salary, and Balance */}
-                {['total', 'salary', 'balance'].includes(activeCell.rowId) &&
-                  (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormulaModalTarget({
-                          rowId: activeCell.rowId as RowId,
-                          rowLabel: activeCell.rowLabel,
-                          column: activeCell.column,
-                        });
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white rounded-full font-bold transition-all cursor-pointer text-[11px] sm:text-xs lg:text-sm shadow-md border border-purple-400/40 shrink-0"
-                      title="Edit Formula"
-                    >
-                      <span className="italic font-serif font-bold text-xs lg:text-sm bg-purple-900/60 px-1 rounded">fx</span>
-                      <span>Edit Formula</span>
-                    </button>
-                  )}
-
-                {/* Quick Salary Breakdown button if salary cell is active */}
-                {activeCell.rowId === 'salary' &&
-                  (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th' || activeCell.column === 'payments') &&
-                  onOpenSalaryModal && (
-                    <button
-                      type="button"
-                      onClick={onOpenSalaryModal}
-                      className="flex items-center gap-1 px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-full font-semibold transition-colors cursor-pointer text-[11px] lg:text-xs shadow-xs shrink-0"
-                      title="Open Base Salary & Previous Balance Breakdown"
-                    >
-                      <Calculator className="w-3 h-3" />
-                      <span>Breakdown</span>
-                    </button>
-                  )}
-
-                {(() => {
-                  const activeRowObj = rows[activeCell.rowId];
-                  const activeMeta = activeRowObj
-                    ? getCellMeta(activeCell.rowId, activeCell.column, activeRowObj)
-                    : null;
-                  const isReadOnlyCell = Boolean(activeMeta?.isReadOnly);
-                  const isFormulaAmountCol =
-                    ['total', 'balance'].includes(activeCell.rowId) &&
-                    (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th');
-                  const rawCellInput =
-                    activeCell.column === 'monthly'
-                      ? activeRowObj?.monthly?.rawInput
-                      : activeCell.column === 'cutoff15th'
-                      ? activeRowObj?.cutoff15th?.rawInput
-                      : activeCell.currentInput;
-                  const canClearCell =
-                    !isReadOnlyCell &&
-                    activeCell.column !== 'payments' &&
-                    Boolean(activeCell.currentInput) &&
-                    (!isFormulaAmountCol || Boolean(rawCellInput?.startsWith('=')));
-
-                  return (
-                    <>
-                      {!isReadOnlyCell && (
+                {/* Single-cell actions */}
+                {!isMultiCellSelection && (
+                  <>
+                    {/* Edit Formula button for Total, Salary, and Balance */}
+                    {['total', 'salary', 'balance'].includes(activeCell.rowId) &&
+                      (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') && (
                         <button
                           type="button"
                           onClick={() => {
-                            if (activeCell.column === 'payments') {
-                              setEditingLabelRowId(activeCell.rowId as RowId);
-                              setEditingLabelText(activeCell.currentInput || activeCell.rowLabel);
-                            } else {
-                              setEditingCell({
-                                rowId: activeCell.rowId as RowId,
-                                column: activeCell.column,
-                              });
-                            }
+                            setFormulaModalTarget({
+                              rowId: activeCell.rowId as RowId,
+                              rowLabel: activeCell.rowLabel,
+                              column: activeCell.column,
+                            });
                           }}
-                          className="flex items-center gap-1 px-2.5 py-1 bg-white/15 hover:bg-white/25 active:bg-white/35 rounded-full font-semibold transition-colors cursor-pointer text-white text-[11px] sm:text-xs lg:text-sm shrink-0"
-                          title="Edit Cell"
+                          className="flex items-center gap-1.5 px-3 py-1 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white rounded-full font-bold transition-all cursor-pointer text-[11px] sm:text-xs lg:text-sm shadow-md border border-purple-400/40 shrink-0"
+                          title="Edit Formula"
                         >
-                          <Edit2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400" />
-                          <span>Edit</span>
+                          <span className="italic font-serif font-bold text-xs lg:text-sm bg-purple-900/60 px-1 rounded">fx</span>
+                          <span>Edit Formula</span>
                         </button>
                       )}
 
-                      {/* Merge / Unmerge Controls */}
-                      {activeMergeMatch && onUnmergeRowCells && (
+                    {/* Quick Salary Breakdown button if salary cell is active */}
+                    {activeCell.rowId === 'salary' &&
+                      (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th' || activeCell.column === 'payments') &&
+                      onOpenSalaryModal && (
                         <button
                           type="button"
-                          onClick={() => {
-                            onUnmergeRowCells(activeCell.rowId as RowId, activeCell.column);
-                          }}
-                          className="flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                          title={`Unmerge ${activeMergeMatch.columns.map(getColumnDisplayLabel).join(' + ')}`}
+                          onClick={onOpenSalaryModal}
+                          className="flex items-center gap-1 px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-full font-semibold transition-colors cursor-pointer text-[11px] lg:text-xs shadow-xs shrink-0"
+                          title="Open Base Salary & Previous Balance Breakdown"
                         >
-                          <Split className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-300" />
-                          <span>Unmerge</span>
+                          <Calculator className="w-3 h-3" />
+                          <span>Breakdown</span>
                         </button>
                       )}
 
-                      {canMergeActiveCol && onMergeRowCells && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openMergeModalForRow(activeCell.rowId as RowId, activeCell.column);
-                          }}
-                          className="flex items-center gap-1 px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                          title="Choose where to merge cells on this row"
-                        >
-                          <Combine className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
-                          <span>{activeMergeMatch ? 'Where' : 'Merge'}</span>
-                        </button>
-                      )}
+                    {(() => {
+                      const activeMeta = activeRowObj
+                        ? getCellMeta(activeCell.rowId, activeCell.column, activeRowObj)
+                        : null;
+                      const isReadOnlyCell = Boolean(activeMeta?.isReadOnly);
+                      const isFormulaAmountCol =
+                        ['total', 'balance'].includes(activeCell.rowId) &&
+                        (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th');
+                      const rawCellInput =
+                        activeCell.column === 'monthly'
+                          ? activeRowObj?.monthly?.rawInput
+                          : activeCell.column === 'cutoff15th'
+                          ? activeRowObj?.cutoff15th?.rawInput
+                          : activeCell.currentInput;
+                      const canClearCell =
+                        !isReadOnlyCell &&
+                        activeCell.column !== 'payments' &&
+                        Boolean(activeCell.currentInput) &&
+                        (!isFormulaAmountCol || Boolean(rawCellInput?.startsWith('=')));
 
-                      {onReorderRows && (() => {
-                        const activeRowIndex = effectiveRowOrder.indexOf(activeCell.rowId);
-                        if (activeRowIndex === -1) return null;
-                        return (
-                          <div className="flex items-center gap-1 shrink-0">
+                      return (
+                        <>
+                          {!isReadOnlyCell && (
                             <button
                               type="button"
-                              disabled={activeRowIndex === 0}
-                              onClick={() => handleMoveRow(activeRowIndex, activeRowIndex - 1)}
-                              className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
-                              title="Move Row Up"
-                              aria-label="Move Row Up"
+                              onClick={() => {
+                                if (activeCell.column === 'payments') {
+                                  setEditingLabelRowId(activeCell.rowId as RowId);
+                                  setEditingLabelText(activeCell.currentInput || activeCell.rowLabel);
+                                } else {
+                                  setEditingCell({
+                                    rowId: activeCell.rowId as RowId,
+                                    column: activeCell.column,
+                                  });
+                                }
+                              }}
+                              className="flex items-center gap-1 px-2.5 py-1 bg-white/15 hover:bg-white/25 active:bg-white/35 rounded-full font-semibold transition-colors cursor-pointer text-white text-[11px] sm:text-xs lg:text-sm shrink-0"
+                              title="Edit Cell"
                             >
-                              <ArrowUp className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                              <Edit2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400" />
+                              <span>Edit</span>
                             </button>
+                          )}
+
+                          {/* Merge / Unmerge Controls */}
+                          {activeMergeMatch && onUnmergeRowCells && (
                             <button
                               type="button"
-                              disabled={activeRowIndex === effectiveRowOrder.length - 1}
-                              onClick={() => handleMoveRow(activeRowIndex, activeRowIndex + 1)}
-                              className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
-                              title="Move Row Down"
-                              aria-label="Move Row Down"
+                              onClick={() => {
+                                onUnmergeRowCells(activeCell.rowId as RowId, activeCell.column);
+                              }}
+                              className="flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                              title={`Unmerge ${activeMergeMatch.columns.map(getColumnDisplayLabel).join(' + ')}`}
                             >
-                              <ArrowDown className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                              <Split className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-300" />
+                              <span>Unmerge</span>
                             </button>
-                          </div>
-                        );
-                      })()}
+                          )}
 
-                      {canClearCell && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') {
-                              onUpdateCellInput(activeCell.rowId as RowId, activeCell.column, '');
-                            } else if (activeCell.column === 'remarks') {
-                              onUpdateRemarks(activeCell.rowId as RowId, '');
-                            } else if (customColMap[activeCell.column]) {
-                              onUpdateCustomCellInput?.(
-                                activeCell.rowId as RowId,
-                                activeCell.column,
-                                '',
-                                customColMap[activeCell.column].type
-                              );
-                            }
-                          }}
-                          className="flex items-center gap-1 px-2 py-1 text-rose-300 hover:bg-rose-950/50 active:bg-rose-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                          title={isFormulaAmountCol ? 'Reset to Auto Formula' : 'Clear Value'}
-                        >
-                          <Trash2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-rose-400" />
-                          <span className="hidden sm:inline">{isFormulaAmountCol ? 'Auto' : 'Clear'}</span>
-                        </button>
-                      )}
-                    </>
-                  );
-                })()}
+                          {canMergeActiveCol && onMergeRowCells && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                openMergeModalForRow(activeCell.rowId as RowId, activeCell.column);
+                              }}
+                              className="flex items-center gap-1 px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                              title="Choose where to merge cells on this row"
+                            >
+                              <Combine className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
+                              <span>{activeMergeMatch ? 'Where' : 'Merge'}</span>
+                            </button>
+                          )}
+
+                          {onReorderRows && (() => {
+                            const activeRowIndex = effectiveRowOrder.indexOf(activeCell.rowId);
+                            if (activeRowIndex === -1) return null;
+                            return (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={activeRowIndex === 0}
+                                  onClick={() => handleMoveRow(activeRowIndex, activeRowIndex - 1)}
+                                  className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
+                                  title="Move Row Up"
+                                  aria-label="Move Row Up"
+                                >
+                                  <ArrowUp className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={activeRowIndex === effectiveRowOrder.length - 1}
+                                  onClick={() => handleMoveRow(activeRowIndex, activeRowIndex + 1)}
+                                  className="p-1.5 bg-white/10 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none rounded-full text-slate-200 transition-colors cursor-pointer"
+                                  title="Move Row Down"
+                                  aria-label="Move Row Down"
+                                >
+                                  <ArrowDown className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })()}
+
+                          {canClearCell && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (activeCell.column === 'monthly' || activeCell.column === 'cutoff15th') {
+                                  onUpdateCellInput(activeCell.rowId as RowId, activeCell.column, '');
+                                } else if (activeCell.column === 'remarks') {
+                                  onUpdateRemarks(activeCell.rowId as RowId, '');
+                                } else if (customColMap[activeCell.column]) {
+                                  onUpdateCustomCellInput?.(
+                                    activeCell.rowId as RowId,
+                                    activeCell.column,
+                                    '',
+                                    customColMap[activeCell.column].type
+                                  );
+                                }
+                              }}
+                              className="flex items-center gap-1 px-2 py-1 text-rose-300 hover:bg-rose-950/50 active:bg-rose-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                              title={isFormulaAmountCol ? 'Reset to Auto Formula' : 'Clear Value'}
+                            >
+                              <Trash2 className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-rose-400" />
+                              <span className="hidden sm:inline">{isFormulaAmountCol ? 'Auto' : 'Clear'}</span>
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </>
+                )}
+
+                {/* Range Selection Toggle (Shift+Click / Shift+Arrows on desktop, 2-tap on mobile) */}
+                <button
+                  type="button"
+                  onClick={() => setIsRangeSelectMode((prev) => !prev)}
+                  className={`flex items-center gap-1 px-2 py-1 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0 ${
+                    isRangeSelectMode
+                      ? 'bg-emerald-500 text-white border border-emerald-300 animate-pulse'
+                      : 'bg-white/10 hover:bg-white/20 text-slate-200'
+                  }`}
+                  title="Select multi-cell range (or hold Shift + Click / Arrow keys)"
+                >
+                  <Scan className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                  <span>{isRangeSelectMode ? 'Tap End' : 'Range'}</span>
+                </button>
+
+                {/* Copy Cell / Range (Value + Formula + Note + Remarks) */}
+                {onCopyCells && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const payload = triggerCopySelection();
+                      if (payload) {
+                        navigator.clipboard?.writeText?.(payload.plainText).catch(() => {});
+                      }
+                      setIsRangeSelectMode(false);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                    title="Copy selected cell(s) with value, formula, and note (Ctrl+C)"
+                  >
+                    <Copy className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-300" />
+                    <span>
+                      {isMultiCellSelection && selectionRect
+                        ? `Copy (${selectionRect.rowCount}×${selectionRect.colCount})`
+                        : 'Copy'}
+                    </span>
+                  </button>
+                )}
+
+                {/* Paste Copied Cell(s) onto target sheet/cell */}
+                {cellClipboard && onPasteCells && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerPasteAtActive();
+                      setIsRangeSelectMode(false);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/40 rounded-full font-semibold transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shadow-xs shrink-0"
+                    title={`Paste "${cellClipboard.summaryLabel}" into selected cell or range (Ctrl+V)`}
+                  >
+                    <ClipboardPaste className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+                    <span>Paste</span>
+                  </button>
+                )}
+
+                {!isMultiCellSelection && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenNotePopover(
+                        activeCell.rowId as RowId,
+                        activeCell.column,
+                        activeCell.note || '',
+                        `${activeCell.rowLabel} (${getColumnDisplayLabel(activeCell.column)})`
+                      );
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 text-amber-300 hover:bg-amber-950/50 active:bg-amber-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
+                    title="Add or Edit Cell Note"
+                  >
+                    <Sparkles className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-400" />
+                    <span>{activeCell.note ? 'Note ✓' : 'Note'}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={() => {
-                    onOpenNotePopover(
-                      activeCell.rowId as RowId,
-                      activeCell.column,
-                      activeCell.note || '',
-                      `${activeCell.rowLabel} (${getColumnDisplayLabel(activeCell.column)})`
-                    );
+                    setRangeFocus(null);
+                    setIsRangeSelectMode(false);
+                    onSelectCell(null as any, null as any, '', '');
                   }}
-                  className="flex items-center gap-1 px-2 py-1 text-amber-300 hover:bg-amber-950/50 active:bg-amber-900/60 rounded-full font-medium transition-colors cursor-pointer text-[11px] sm:text-xs lg:text-sm shrink-0"
-                  title="Add or Edit Cell Note"
-                >
-                  <Sparkles className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-amber-400" />
-                  <span>{activeCell.note ? 'Note ✓' : 'Note'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectCell(null as any, null as any, '', '')}
                   className="p-1 text-slate-400 hover:text-white rounded-full transition-colors ml-0.5 cursor-pointer shrink-0"
                   title="Deselect"
                 >
@@ -2503,6 +2920,50 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                 <span>Clear</span>
               </button>
             </div>
+
+            {(onCopyCells || (cellClipboard && onPasteCells)) && (
+              <div className="mt-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                {onCopyCells && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const singleRange: CellSelectionRange = {
+                        anchorRowId: remarksPopupTarget.rowId,
+                        anchorCol: 'remarks',
+                        focusRowId: remarksPopupTarget.rowId,
+                        focusCol: 'remarks',
+                      };
+                      const payload = triggerCopySelection(singleRange);
+                      if (payload) {
+                        navigator.clipboard?.writeText?.(payload.plainText).catch(() => {});
+                      }
+                      setRemarksPopupTarget(null);
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy Remark</span>
+                  </button>
+                )}
+                {cellClipboard && onPasteCells && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetAnchor: CellCoord = {
+                        rowId: remarksPopupTarget.rowId,
+                        column: 'remarks',
+                      };
+                      onPasteCells(targetAnchor, null, displayedRowOrder);
+                      setRemarksPopupTarget(null);
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5" />
+                    <span>Paste Here</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

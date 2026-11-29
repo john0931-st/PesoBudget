@@ -383,15 +383,15 @@ export function downloadUserManualPdf(): {
         drawCalloutBadge(tblX + tblW - 4, hdrY + 34, '3', [15, 23, 42]);
 
         // 4. Floating Micro-Action Bar
-        const barW = 270;
+        const barW = 285;
         const barX = winX + (winW - barW) / 2;
         const barY = topY + 137;
         doc.setFillColor(15, 23, 42);
         doc.roundedRect(barX, barY, barW, 15, 7.5, 7.5, 'F');
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.2);
+        doc.setFontSize(6);
         doc.setTextColor(255, 255, 255);
-        doc.text('fx Formula  |  Edit  |  Breakdown  |  Merge  |  Clear  |  Note', barX + barW / 2, barY + 9.5, {
+        doc.text('fx  |  Edit  |  Merge  |  Range  |  Copy  |  Paste  |  Note', barX + barW / 2, barY + 9.5, {
           align: 'center',
         });
         drawCalloutBadge(barX + barW + 10, barY + 7.5, '4', [124, 58, 237]);
@@ -482,9 +482,9 @@ export function downloadUserManualPdf(): {
         doc.setFillColor(15, 23, 42);
         doc.roundedRect(leftX + 10, topY + 70, panelW - 20, 20, 10, 10, 'F');
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.8);
+        doc.setFontSize(6.4);
         doc.setTextColor(255, 255, 255);
-        doc.text('fx Formula  |  Edit  |  Merge  |  Clear  |  Note', leftX + panelW / 2, topY + 82.5, {
+        doc.text('fx  |  Edit  |  Merge  |  Range  |  Copy  |  Paste  |  Note', leftX + panelW / 2, topY + 82.5, {
           align: 'center',
         });
         doc.setFont('helvetica', 'normal');
@@ -921,19 +921,19 @@ export function downloadUserManualPdf(): {
       feature: 'Budget Table & Filter Strip',
       location: 'Main center canvas',
       explanation:
-        'Features an always-centered sheet title with icon-only Undo/Redo arrows, centered Remarks Filter strip (All, Settled, Deferred, Unset) with one-tap Settle Unset, keyboard Ctrl+Z / Ctrl+Y Undo/Redo, 4-way navigation, negative signs beside numbers, all-caps SALARY/BALANCE rows, and Emerald or pulsing Rose balances.',
+        'Features an always-centered sheet title with icon-only Undo/Redo arrows, centered Remarks Filter strip (All, Settled, Deferred, Unset) with one-tap Settle Unset and persistent Copied-Cells clipboard pill across sheets, keyboard Ctrl+Z / Ctrl+Y Undo/Redo, 4-way navigation, negative signs beside numbers, all-caps SALARY/BALANCE rows, and Emerald or pulsing Rose balances.',
     },
     {
       feature: 'Active Cell Action Bar',
       location: 'Floating bottom bar',
       explanation:
-        'Appears when any cell is tapped so you can edit values, launch formulas, open Salary Breakdown, move rows, merge or unmerge cells, clear values, or attach notes.',
+        'Appears when any cell or multi-cell range is selected so you can edit values, launch formulas, open Salary Breakdown, merge or unmerge cells, select ranges, Copy/Paste across sheets, clear values, or attach notes.',
     },
     {
       feature: 'Bottom Sheet Tabs',
       location: 'Below the table',
       explanation:
-        'Lets you switch between cutoff sheets in the selected fiscal year or jump straight to Summary Charts and the Audit Change Log.',
+        'Lets you switch between cutoff sheets in the selected fiscal year (carrying active copied cells cleanly across sheets) or jump straight to Summary Charts and the Audit Change Log.',
     },
   ];
 
@@ -974,10 +974,22 @@ export function downloadUserManualPdf(): {
         'Tap once or move with Arrow keys and Tab to select cells, and press Enter, F2, or double-click to edit inline (or Escape to cancel).',
     },
     {
+      feature: 'Multi-Cell Range Selection',
+      location: 'Floating Bar -> Range / Shift+Click',
+      explanation:
+        'Selects a rectangular block of cells across rows and columns using Shift+Click, Shift+Arrow keys, or the floating bar Range toggle.',
+    },
+    {
+      feature: 'Copy & Paste Across Sheets',
+      location: 'Floating Bar Copy/Paste or Ctrl+C / Ctrl+V',
+      explanation:
+        'Copies single cells or multi-cell ranges including raw values, =formulas, sticky notes, and remarks so you can switch sheets and paste cleanly onto matching targets.',
+    },
+    {
       feature: 'Undo & Redo Controls',
       location: 'Table Title Arrows & Ctrl+Z / Ctrl+Y',
       explanation:
-        'Reverses or reapplies recent worksheet edits, row moves, merges, clears, and batch remark updates via the icon-only arrow buttons in the table title or Ctrl+Z / Ctrl+Y.',
+        'Reverses or reapplies recent worksheet edits, pastes, row moves, merges, clears, and batch remark updates via the icon-only arrow buttons in the table title or Ctrl+Z / Ctrl+Y.',
     },
     {
       feature: 'Remarks Filter & Batch Settle',
@@ -1257,8 +1269,8 @@ export function downloadUserManualPdf(): {
     ],
     [
       'Step 5',
-      'Customize, Undo & Merge',
-      'Reorder bills smoothly, press Ctrl+Z / Ctrl+Y anytime to undo or redo, rename any category under PAYMENTS to update charts and summaries, and merge or split cells cleanly.',
+      'Copy/Paste, Customize, Undo & Merge',
+      'Copy single cells or multi-cell ranges (Ctrl+C or Copy) and switch sheets to Paste (Ctrl+V) values, =formulas, notes, and remarks, reorder bills smoothly, press Ctrl+Z / Ctrl+Y to undo or redo, rename any label under PAYMENTS, and merge or split cells.',
     ],
     [
       'Step 6',
@@ -1300,6 +1312,7 @@ export function downloadUserManualPdf(): {
 
   const tips: string[] = [
     '- Keep your expense rows updated and use the centered Remarks Filter bar or Settle Unset shortcut to verify every obligation before cutoff while Total, Salary, and Balance comparison remarks update automatically.',
+    '- Select any cell or Range (Shift+Click, Shift+Arrows, or Range button), press Ctrl+C / Copy, switch to any other sheet tab, and press Ctrl+V / Paste to copy values, =formulas, sticky notes, and remarks across sheets.',
     '- Use the Undo/Redo arrows in the table title bar or press Ctrl+Z / Ctrl+Y to revert or reapply changes, alongside Arrow keys, Tab, and Enter/F2 for fast keyboard entry.',
     '- Rename any payment or savings row inline under PAYMENTS and PesoBudget updates that label across Summary, Charts, and Reports automatically.',
     '- When working offline on the public link, edits stay safely queued locally; upon reconnection, choose Upload & Sync Now so your offline edits replace older cloud data.',

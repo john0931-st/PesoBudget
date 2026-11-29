@@ -96,6 +96,12 @@ import {
   unmergeRowCells,
 } from './utils/cellMerge';
 import { getStoredTheme, toggleStoredTheme, ThemeMode } from './utils/theme';
+import {
+  CellClipboardPayload,
+  CellCoord,
+  CellSelectionRange,
+  applyCellClipboardPaste,
+} from './utils/cellClipboard';
 import { UpdateChangesModal, ReleaseNoteEntry } from './components/UpdateChangesModal';
 import { ActionMessageModal, ActionMessageVariant } from './components/ActionMessageModal';
 import releaseNotesData from './data/releaseNotes.json';
@@ -316,6 +322,9 @@ export default function App() {
     title: string;
     initialNote: string;
   } | null>(null);
+
+  // Cross-sheet rich cell clipboard (preserves values, formulas, notes/comments, remarks)
+  const [cellClipboard, setCellClipboard] = useState<CellClipboardPayload | null>(null);
 
   // Modals & Security
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
@@ -2021,6 +2030,161 @@ export default function App() {
     [months, activeMonthId, currentMonth, persistMonths, selectedYear, isOnline]
   );
 
+  // Copy selected cell(s) with values, formulas, notes/comments, and remarks for same-sheet or cross-sheet paste
+  const handleCopyCells = useCallback(
+    (payload: CellClipboardPayload) => {
+      setCellClipboard(payload);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(payload.plainText).catch(() => {});
+      }
+      const extras: string[] = [];
+      if (payload.formulasCount > 0) {
+        extras.push(`${payload.formulasCount} formula${payload.formulasCount === 1 ? '' : 's'}`);
+      }
+      if (payload.notesCount > 0) {
+        extras.push(`${payload.notesCount} note${payload.notesCount === 1 ? '' : 's'}`);
+      }
+      const extrasText = extras.length > 0 ? ` (with ${extras.join(' & ')})` : '';
+      emitToast({
+        type: 'info',
+        title: payload.rowCount === 1 && payload.colCount === 1 ? 'Cell Copied' : 'Cells Copied',
+        message: `Copied ${payload.summaryLabel} from ${payload.sourceSheetName}${extrasText}. Switch to any sheet & press Ctrl+V or Paste.`,
+        durationMs: 3200,
+      });
+    },
+    [emitToast]
+  );
+
+  // Paste copied cell(s) into current active sheet (works across sheets and preserves formulas + notes)
+  const handlePasteCells = useCallback(
+    (
+      targetAnchor: CellCoord,
+      targetSelectionRange: CellSelectionRange | null,
+      displayedRowOrder: RowId[],
+      externalPayload?: CellClipboardPayload | null
+    ) => {
+      const payloadToUse = externalPayload || cellClipboard;
+      if (!payloadToUse) return;
+
+      const targetMonth = months[activeMonthId] || currentMonth;
+      if (!targetMonth) return;
+
+      const colOrder = getEffectiveColumnOrderForMonth(targetMonth);
+      const result = applyCellClipboardPaste(
+        targetMonth,
+        payloadToUse,
+        targetAnchor,
+        targetSelectionRange,
+        displayedRowOrder,
+        colOrder
+      );
+
+      if (!result || result.pastedCount === 0) {
+        emitToast({
+          type: 'warning',
+          title: 'Nothing Pasted',
+          message:
+            result && result.skippedAutoCells > 0
+              ? 'Auto-calculated Total & Balance values stay automatic. Paste into editable cells or copy a formula/note.'
+              : 'No compatible destination cells found at the selected position.',
+          durationMs: 3200,
+        });
+        return;
+      }
+
+      const updatedMonths = {
+        ...months,
+        [activeMonthId]: result.updatedMonth,
+      };
+      persistMonths(updatedMonths);
+
+      // Keep activeCell synced with newly pasted input & note
+      const latestMonth = monthsRef.current[activeMonthId] || result.updatedMonth;
+      const latestRow = latestMonth.rows[targetAnchor.rowId];
+      if (latestRow) {
+        let nextInput = '';
+        let nextNote: string | undefined;
+        if (targetAnchor.column === 'payments') {
+          nextInput = latestRow.label;
+          nextNote = latestRow.labelNote;
+        } else if (targetAnchor.column === 'remarks') {
+          nextInput = latestRow.remarks || '';
+          nextNote = latestRow.remarksNote;
+        } else if (targetAnchor.column === 'monthly' || targetAnchor.column === 'cutoff15th') {
+          const c = targetAnchor.column === 'monthly' ? latestRow.monthly : latestRow.cutoff15th;
+          nextInput =
+            ['total', 'balance'].includes(targetAnchor.rowId) && !c?.rawInput?.startsWith('=') && c?.formula
+              ? c.formula
+              : c?.rawInput || '';
+          nextNote = c?.note;
+        } else {
+          const customCell = latestRow.customCells?.[targetAnchor.column];
+          nextInput = customCell?.rawInput || '';
+          nextNote = customCell?.note;
+        }
+
+        setActiveCell((prev) =>
+          prev && prev.rowId === targetAnchor.rowId && prev.column === targetAnchor.column
+            ? {
+                ...prev,
+                rowLabel: latestRow.label,
+                currentInput: nextInput,
+                note: nextNote,
+              }
+            : prev
+        );
+      }
+
+      const detailParts: string[] = [];
+      if (result.formulasPastedCount > 0) {
+        detailParts.push(
+          `${result.formulasPastedCount} formula${result.formulasPastedCount === 1 ? '' : 's'}`
+        );
+      }
+      if (result.notesPastedCount > 0) {
+        detailParts.push(
+          `${result.notesPastedCount} note${result.notesPastedCount === 1 ? '' : 's'}`
+        );
+      }
+      const detailSuffix = detailParts.length > 0 ? ` (${detailParts.join(', ')})` : '';
+      const fromText =
+        payloadToUse.sourceSheetId !== targetMonth.id
+          ? ` from "${payloadToUse.sourceSheetName}"`
+          : '';
+
+      addChangeLog({
+        sheetName: targetMonth.name,
+        year: targetMonth.year || selectedYear,
+        action: result.formulasPastedCount > 0 ? 'formula_update' : 'cell_edit',
+        actionLabel: 'Cells Pasted',
+        rowLabel: result.targetSummary,
+        newValue: `${result.pastedCount} cell${result.pastedCount === 1 ? '' : 's'}${detailSuffix}`,
+        description: `Pasted ${result.pastedCount} cell(s)${fromText} into ${result.targetSummary}${detailSuffix}`,
+      });
+
+      if (!isOnline) {
+        addOfflineChange({
+          action: result.formulasPastedCount > 0 ? 'formula_update' : 'cell_edit',
+          sheetName: targetMonth.name,
+          year: targetMonth.year || selectedYear,
+          rowLabel: result.targetSummary,
+          newValue: `${result.pastedCount} cell${result.pastedCount === 1 ? '' : 's'}`,
+          description: `Pasted ${result.pastedCount} cell(s)${fromText} into ${result.targetSummary}`,
+        });
+      }
+
+      const skippedNote =
+        result.skippedAutoCells > 0 ? ' Auto-calculated cells were preserved.' : '';
+      emitToast({
+        type: 'success',
+        title: `Pasted ${result.pastedCount} ${result.pastedCount === 1 ? 'Cell' : 'Cells'}`,
+        message: `Applied${fromText} to ${result.targetSummary}${detailSuffix}.${skippedNote}`,
+        durationMs: 3200,
+      });
+    },
+    [cellClipboard, months, activeMonthId, currentMonth, persistMonths, selectedYear, isOnline, emitToast]
+  );
+
   // Merge contiguous cells across columns within a row
   const handleMergeRowCells = useCallback(
     (rowId: RowId, startCol: CellColumn, endCol: CellColumn) => {
@@ -2323,10 +2487,15 @@ export default function App() {
     manualSalaryKinsenas?: number,
     targetYear?: number,
     includePreviousBalance = true,
-    carryOverDeferred = false
+    carryOverDeferred = false,
+    tableTitle?: string
   ) => {
     const yr = targetYear || selectedYear || 2026;
     const newId = `month_${Date.now()}`;
+    const resolvedTableTitle =
+      tableTitle && tableTitle.trim()
+        ? tableTitle.trim().toUpperCase()
+        : getDefaultTableTitle(monthName, yr);
     let newMonth: MonthData;
 
     // Carried over ending balance from previous month (or 0 when No Previous Balance is selected on Clean Default Template)
@@ -2340,7 +2509,7 @@ export default function App() {
         ...JSON.parse(JSON.stringify(currentMonth)),
         id: newId,
         name: monthName,
-        sheetTitle: getDefaultTableTitle(monthName),
+        sheetTitle: resolvedTableTitle,
         year: yr,
         salaryBreakdown: {
           monthly: {
@@ -2366,6 +2535,7 @@ export default function App() {
         manualSalaryKinsenas ?? (currentMonth.salaryBreakdown.cutoff15th.baseSalary || 0)
       );
       newMonth.year = yr;
+      newMonth.sheetTitle = resolvedTableTitle;
 
       // Optional carryover of Deferred ("Next Payroll") bills from current sheet
       if (carryOverDeferred && currentMonth) {
@@ -3180,6 +3350,10 @@ export default function App() {
                   onUndo={handleUndo}
                   onRedo={handleRedo}
                   onBatchUpdateRemarks={handleBatchUpdateRemarks}
+                  cellClipboard={cellClipboard}
+                  onCopyCells={handleCopyCells}
+                  onPasteCells={handlePasteCells}
+                  onClearClipboard={() => setCellClipboard(null)}
                 />
               </div>
             ) : (

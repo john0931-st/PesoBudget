@@ -34,7 +34,8 @@ interface NewMonthModalProps {
     manualSalaryKinsenas?: number,
     targetYear?: number,
     includePreviousBalance?: boolean,
-    carryOverDeferred?: boolean
+    carryOverDeferred?: boolean,
+    tableTitle?: string
   ) => void;
 }
 
@@ -119,7 +120,8 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
     e.preventDefault();
     if (!name.trim()) return;
 
-    const parsedYear = parseInt(activeTargetYear, 10) || 2026;
+    const parsedYear = parseInt(activeTargetYear, 10) || initialYear || 2026;
+    const explicitTableTitle = `${selectedMonth.toUpperCase()} ${parsedYear}`;
 
     onConfirm(
       name.trim(),
@@ -128,7 +130,8 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
       parseFloat(manualSalaryKinsenas) || 0,
       parsedYear,
       copyCurrent ? true : includePreviousBalance,
-      copyCurrent ? false : carryOverDeferred
+      copyCurrent ? false : carryOverDeferred,
+      explicitTableTitle
     );
 
     setName('');
@@ -278,15 +281,23 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
             </div>
 
             <p className="text-[10px] lg:text-xs text-emerald-800/80 dark:text-emerald-300/80 leading-normal">
-              Table title on both sheets remains <strong>{selectedMonth.toUpperCase()}</strong> under year <strong>{activeTargetYear}</strong>.
+              Table title on new sheet is set to <strong>{selectedMonth.toUpperCase()} {activeTargetYear}</strong> (from Month + Year above).
             </p>
           </div>
 
           {/* Month & Year Title */}
           <div>
-            <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-              Sheet Tab Name
-            </label>
+            <div className="flex items-center justify-between mb-1 gap-2">
+              <label className="block text-slate-700 dark:text-slate-300 font-semibold">
+                Sheet Tab Name
+              </label>
+              <span className="text-[10px] lg:text-xs text-slate-500 dark:text-slate-400">
+                Table Title:{' '}
+                <strong className="font-mono text-slate-800 dark:text-slate-200">
+                  {selectedMonth.toUpperCase()} {activeTargetYear}
+                </strong>
+              </span>
+            </div>
             <input
               type="text"
               autoFocus
