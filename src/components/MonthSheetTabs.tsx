@@ -41,6 +41,7 @@ interface MonthSheetTabsProps {
   isSummaryActive?: boolean;
   onOpenChangeLog?: () => void;
   isChangeLogActive?: boolean;
+  isTableActive?: boolean;
 }
 
 export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
@@ -55,6 +56,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
   isSummaryActive,
   onOpenChangeLog,
   isChangeLogActive,
+  isTableActive = true,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -326,7 +328,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
             style={{ scrollbarWidth: 'none' }}
           >
             {monthList.map((m) => {
-              const isActive = m.id === activeMonthId;
+              const isActive = Boolean(isTableActive) && m.id === activeMonthId;
               const isMenuOpen = menuTargetMonthId === m.id;
 
               return (
@@ -339,30 +341,32 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
                       setPopupMode('menu');
                     }
                   }}
-                  className={`group flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] lg:text-sm transition-all shrink-0 cursor-pointer ${
+                  className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] lg:text-sm transition-all shrink-0 cursor-pointer border ${
                     isActive
-                      ? 'bg-slate-900 dark:bg-emerald-600 text-white font-bold shadow-xs'
-                      : 'bg-slate-100/90 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white font-medium border border-slate-200/80 dark:border-slate-700'
-                  } ${isMenuOpen ? 'ring-2 ring-emerald-500' : ''}`}
+                      ? 'bg-orange-500/12 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300 hover:bg-orange-500/18 dark:hover:bg-orange-500/25 font-bold border-orange-500/80 dark:border-orange-400/80 shadow-2xs'
+                      : 'bg-slate-100/90 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white font-medium border-slate-200/80 dark:border-slate-700'
+                  } ${isMenuOpen ? 'ring-2 ring-orange-400 dark:ring-orange-300' : ''}`}
                   title={`Switch to ${m.name}`}
                 >
                   {isActive ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 dark:bg-white inline-block shrink-0 animate-pulse" />
+                    <span className="w-3.5 h-3.5 inline-flex items-center justify-center shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-orange-600 dark:bg-orange-400 inline-block animate-pulse" />
+                    </span>
                   ) : (
                     <Layers className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 shrink-0" />
                   )}
                   <span className="whitespace-nowrap font-semibold tracking-tight">{m.name}</span>
 
-                  {/* 3-dots action button placed cleanly inside sheet pill */}
+                  {/* 3-dots action button sized cleanly so tab height matches Summary & Change Log */}
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleOpenSheetMenu(m.id, e);
                     }}
-                    className={`p-1 rounded-md transition-colors cursor-pointer -mr-1 ${
+                    className={`p-0.5 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer -mr-1 ${
                       isActive
-                        ? 'text-slate-300 dark:text-emerald-100 hover:text-white hover:bg-slate-800 dark:hover:bg-emerald-700'
+                        ? 'text-orange-700 dark:text-orange-300 hover:text-orange-900 dark:hover:text-orange-100 hover:bg-orange-500/20 dark:hover:bg-orange-500/30'
                         : 'text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-300/60 dark:hover:bg-slate-600/60'
                     }`}
                     title="Sheet options: Rename, Duplicate, Delete"
@@ -378,10 +382,10 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
               onClick={() => {
                 if (onOpenSummarySheet) onOpenSummarySheet();
               }}
-              className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] lg:text-sm transition-all shrink-0 cursor-pointer ${
+              className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] lg:text-sm transition-all shrink-0 cursor-pointer border ${
                 isSummaryActive
-                  ? 'bg-emerald-700 dark:bg-emerald-600 text-white font-bold shadow-xs'
-                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-semibold border border-emerald-200/80 dark:border-emerald-800'
+                  ? 'bg-emerald-700 dark:bg-emerald-600 text-white font-bold border-emerald-700 dark:border-emerald-500 shadow-xs'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-semibold border-emerald-200/80 dark:border-emerald-800'
               }`}
               title="Open Summary Sheet & Graphs"
             >
@@ -394,10 +398,10 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
               onClick={() => {
                 if (onOpenChangeLog) onOpenChangeLog();
               }}
-              className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] lg:text-sm transition-all shrink-0 cursor-pointer ${
+              className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] lg:text-sm transition-all shrink-0 cursor-pointer border ${
                 isChangeLogActive
-                  ? 'bg-blue-700 dark:bg-blue-600 text-white font-bold shadow-xs'
-                  : 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 font-semibold border border-blue-200/80 dark:border-blue-800'
+                  ? 'bg-blue-700 dark:bg-blue-600 text-white font-bold border-blue-700 dark:border-blue-500 shadow-xs'
+                  : 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 font-semibold border-blue-200/80 dark:border-blue-800'
               }`}
               title="Open Audit Change Log Sheet"
             >

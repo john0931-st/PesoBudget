@@ -3221,6 +3221,7 @@ export default function App() {
                 isSummaryActive={false}
                 onOpenChangeLog={() => setActiveTab('changelog')}
                 isChangeLogActive={false}
+                isTableActive={true}
               />
             </div>
           </div>
@@ -3279,6 +3280,7 @@ export default function App() {
                 isSummaryActive={true}
                 onOpenChangeLog={() => setActiveTab('changelog')}
                 isChangeLogActive={false}
+                isTableActive={false}
               />
             </div>
           </div>
@@ -3337,6 +3339,7 @@ export default function App() {
                 isSummaryActive={false}
                 onOpenChangeLog={() => setActiveTab('changelog')}
                 isChangeLogActive={false}
+                isTableActive={false}
               />
             </div>
           </div>
@@ -3367,6 +3370,7 @@ export default function App() {
                 isSummaryActive={false}
                 onOpenChangeLog={() => setActiveTab('changelog')}
                 isChangeLogActive={true}
+                isTableActive={false}
               />
             </div>
           </div>
