@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Lock, Eye, EyeOff, ShieldCheck, AlertCircle, KeyRound } from 'lucide-react';
 import {
-  decryptTextWithPassword,
-  markSessionUnlocked,
+  decryptTextWithPasswordAsync,
+  migrateSensitiveLocalStorageKeys,
   saveStoredPortableLock,
-  verifyPortableLockPassword,
+  verifyAndUnlockPortableLockAsync,
   type EncryptedEnvelope,
   type PortableLockMetadata,
 } from '../utils/portableCrypto';
@@ -26,19 +26,7 @@ export const PortableLockScreen: React.FC<PortableLockScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
 
-  const finishUnlockWithPassword = (verifiedPassword: string) => {
-    if (encryptedSeed) {
-      const decryptedJson = decryptTextWithPassword(encryptedSeed, verifiedPassword);
-      const parsedSeed = JSON.parse(decryptedJson);
-      hydrateSeedObject(parsedSeed);
-    }
-
-    saveStoredPortableLock(lockMeta);
-    markSessionUnlocked(lockMeta.lockId, verifiedPassword);
-    onUnlocked();
-  };
-
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!password) {
       setError('Please enter your password to unlock.');
@@ -49,14 +37,24 @@ export const PortableLockScreen: React.FC<PortableLockScreenProps> = ({
     setError(null);
 
     try {
-      const valid = verifyPortableLockPassword(lockMeta, password);
+      const { valid } = await verifyAndUnlockPortableLockAsync(lockMeta, password);
       if (!valid) {
         setError('Incorrect password. Please try again.');
         setIsUnlocking(false);
         return;
       }
 
-      finishUnlockWithPassword(password);
+      saveStoredPortableLock(lockMeta);
+      migrateSensitiveLocalStorageKeys('encrypt');
+
+      if (encryptedSeed) {
+        const decryptedJson = await decryptTextWithPasswordAsync(encryptedSeed, password);
+        const parsedSeed = JSON.parse(decryptedJson);
+        hydrateSeedObject(parsedSeed);
+      }
+
+      setPassword('');
+      onUnlocked();
     } catch (err) {
       setError(
         err instanceof Error && err.message.includes('Incorrect password')

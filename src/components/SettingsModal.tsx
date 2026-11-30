@@ -35,21 +35,21 @@ import {
   getConnectedFolderLabel,
   isFolderAutoSyncArmed,
   isLocalFolderPickerSupported,
-  parseSelectedDatabaseFiles,
+  parseSelectedDatabaseFilesAsync,
   readDatabaseFromConnectedFolder,
   setFolderAutoSyncArmed,
   writeSnapshotToConnectedFolder,
   type LoadedFolderDatabase,
 } from '../utils/localFolderDb';
 import {
+  applyNewPortableLockMetadata,
   clearSessionUnlocked,
-  createPortableLockMetadata,
+  createPortableLockWithSessionAsync,
   getActivePortablePassword,
   getStoredPortableLock,
-  markSessionUnlocked,
+  migrateSensitiveLocalStorageKeys,
   saveStoredPortableLock,
   setActivePortablePassword,
-  verifyPortableLockPassword,
   type PortableLockMetadata,
 } from '../utils/portableCrypto';
 import { downloadUserManualPdf, getCurrentManualVersion } from '../utils/manualPdfService';
@@ -793,9 +793,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     }
 
-    const meta = createPortableLockMetadata(lockPasswordInput, lockHintInput);
-    saveStoredPortableLock(meta);
-    markSessionUnlocked(meta.lockId, lockPasswordInput);
+    const { meta, dataKey } = await createPortableLockWithSessionAsync(
+      lockPasswordInput,
+      lockHintInput
+    );
+    applyNewPortableLockMetadata(meta, lockPasswordInput, dataKey);
+    dataKey.fill(0);
     setStoredLockMeta(meta);
     window.dispatchEvent(new Event('pesobudget:lock_changed'));
 
@@ -821,11 +824,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     setFeedback({
       type: 'success',
-      text: 'Portable Password Lock saved! Protected actions are now unlocked.',
+      text: 'Portable Password Lock saved! Sensitive browser storage and protected actions are now encrypted.',
     });
   };
 
   const executeRemovePortablePassword = async () => {
+    // Decrypt encrypted localStorage stores BEFORE removing lock and wiping session key
+    migrateSensitiveLocalStorageKeys('decrypt');
     saveStoredPortableLock(null);
     setStoredLockMeta(null);
     setLockPasswordInput('');
@@ -1215,7 +1220,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setDecryptError(null);
 
     if (pendingDecryptContext.kind === 'json_files') {
-      const parsed = parseSelectedDatabaseFiles(
+      const parsed = await parseSelectedDatabaseFilesAsync(
         pendingDecryptContext.files,
         months,
         decryptPasswordInput
@@ -1284,7 +1289,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }))
       );
 
-      const parsed = parseSelectedDatabaseFiles(payloads, months);
+      const parsed = await parseSelectedDatabaseFilesAsync(payloads, months);
       if (parsed.status === 'needs_password') {
         setPendingDecryptContext({
           kind: 'json_files',

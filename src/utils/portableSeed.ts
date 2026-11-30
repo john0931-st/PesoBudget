@@ -4,7 +4,11 @@
  * is opened directly from a portable folder (file:// or offline http://).
  */
 
-import type { EncryptedEnvelope, PortableLockMetadata } from './portableCrypto';
+import {
+  encryptStorageValueIfLocked,
+  type EncryptedEnvelope,
+  type PortableLockMetadata,
+} from './portableCrypto';
 
 export interface PortableSeedPayload {
   version: number;
@@ -31,7 +35,10 @@ export function hydrateSeedObject(seed: PortableSeedPayload | null | undefined):
     // Only hydrate empty keys so existing edits on that device are never overwritten
     const existingMonths = localStorage.getItem('pesobudget_months_v3');
     if (!existingMonths && seed.months && Object.keys(seed.months).length > 0) {
-      localStorage.setItem('pesobudget_months_v3', JSON.stringify(seed.months));
+      localStorage.setItem(
+        'pesobudget_months_v3',
+        encryptStorageValueIfLocked(JSON.stringify(seed.months))
+      );
     }
 
     if (!localStorage.getItem('pesobudget_active_month_v3') && seed.activeMonthId) {
@@ -51,7 +58,10 @@ export function hydrateSeedObject(seed: PortableSeedPayload | null | undefined):
       Array.isArray(seed.changeLogs) &&
       seed.changeLogs.length > 0
     ) {
-      localStorage.setItem('pesobudget_changelog_v1', JSON.stringify(seed.changeLogs));
+      localStorage.setItem(
+        'pesobudget_changelog_v1',
+        encryptStorageValueIfLocked(JSON.stringify(seed.changeLogs))
+      );
     }
 
     if (

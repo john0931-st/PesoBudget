@@ -4,6 +4,13 @@ import {
   recalculateWorkbookMonths,
   stripObsoleteSummaryRows,
 } from './computation';
+import {
+  decryptStorageValueIfEncrypted,
+  encryptStorageValueIfLocked,
+  hasActiveSessionDataKey,
+  isPortableLockConfigured,
+  isStorageLockedMissingKey,
+} from './portableCrypto';
 
 const STORAGE_KEY = 'pesobudget_months_v3';
 const ACTIVE_MONTH_KEY = 'pesobudget_active_month_v3';
@@ -663,11 +670,21 @@ export function loadSavedMonths(): Record<string, MonthData> {
       const initial = isSharedPublicDeployment()
         ? createPairedBlankMonths()
         : createPairedDefaultMonths();
-      saveAllMonths(initial);
+      if (!isStorageLockedMissingKey()) {
+        saveAllMonths(initial);
+      }
       const firstId = Object.keys(initial)[0];
       if (firstId) setActiveMonthId(firstId);
       return initial;
     }
+
+    const decrypted = decryptStorageValueIfEncrypted(raw);
+    if (decrypted.status === 'locked' || decrypted.status === 'error') {
+      return isSharedPublicDeployment()
+        ? createPairedBlankMonths()
+        : createPairedDefaultMonths();
+    }
+
     const SAMPLE_DATA_NOTE_PREFIXES = [
       'Submeter water bill reading',
       'Electricity bill deferred',
@@ -686,7 +703,7 @@ export function loadSavedMonths(): Record<string, MonthData> {
     const isLegacySampleNote = (note?: string) =>
       Boolean(note && SAMPLE_DATA_NOTE_PREFIXES.some((prefix) => note.startsWith(prefix)));
 
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(decrypted.value);
     if (typeof parsed === 'object' && Object.keys(parsed).length > 0) {
       const result: Record<string, MonthData> = {};
       let strippedAnySampleNote = false;
@@ -762,7 +779,11 @@ export function loadSavedMonths(): Record<string, MonthData> {
         result[key] = monthObj;
       }
       const recalculatedResult = recalculateWorkbookMonths(result);
-      if (strippedAnySampleNote || strippedObsoleteRows) {
+      const needsEncryptionMigration =
+        decrypted.status === 'plaintext' &&
+        isPortableLockConfigured() &&
+        hasActiveSessionDataKey();
+      if (strippedAnySampleNote || strippedObsoleteRows || needsEncryptionMigration) {
         saveAllMonths(recalculatedResult);
       }
       return recalculatedResult;
@@ -777,7 +798,11 @@ export function loadSavedMonths(): Record<string, MonthData> {
 
 export function saveAllMonths(months: Record<string, MonthData>): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(months));
+    if (isStorageLockedMissingKey()) {
+      return;
+    }
+    const serialized = encryptStorageValueIfLocked(JSON.stringify(months));
+    localStorage.setItem(STORAGE_KEY, serialized);
   } catch (err) {
     console.error('Failed to save months:', err);
   }

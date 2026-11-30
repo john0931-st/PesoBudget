@@ -62,7 +62,7 @@ export const PasswordConfirmModal: React.FC<PasswordConfirmModalProps> = ({
       return;
     }
 
-    markSessionUnlocked(lockMeta.lockId, password);
+    markSessionUnlocked(lockMeta.lockId, password, lockMeta);
     // Execute synchronously inside form submit handler so browser user-activation
     // stays active for file pickers (<input type="file">.click) and showDirectoryPicker().
     onConfirm(password);

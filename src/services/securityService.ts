@@ -8,6 +8,13 @@
  */
 
 import { UserSecurityProfile, CloudBackupRecord, MonthData } from '../types/budget';
+import {
+  decryptStorageValueIfEncrypted,
+  encryptStorageValueIfLocked,
+  hasActiveSessionDataKey,
+  isPortableLockConfigured,
+  isStorageLockedMissingKey,
+} from '../utils/portableCrypto';
 
 // Storage keys for persisting security profile and cloud backup registry
 const SECURITY_STORAGE_KEY = 'pesobudget_security_profile_v4';
@@ -81,7 +88,19 @@ export function getCloudBackups(): CloudBackupRecord[] {
   try {
     const raw = localStorage.getItem(CLOUD_BACKUPS_STORAGE_KEY);
     if (raw) {
-      return JSON.parse(raw);
+      const decrypted = decryptStorageValueIfEncrypted(raw);
+      if (decrypted.status === 'locked' || decrypted.status === 'error') {
+        return [];
+      }
+      const parsed = JSON.parse(decrypted.value) as CloudBackupRecord[];
+      if (
+        decrypted.status === 'plaintext' &&
+        isPortableLockConfigured() &&
+        hasActiveSessionDataKey()
+      ) {
+        saveCloudBackups(parsed);
+      }
+      return parsed;
     }
   } catch (err) {
     console.error('Failed to load cloud backups from storage:', err);
@@ -96,7 +115,11 @@ export function getCloudBackups(): CloudBackupRecord[] {
  */
 export function saveCloudBackups(backups: CloudBackupRecord[]): void {
   try {
-    localStorage.setItem(CLOUD_BACKUPS_STORAGE_KEY, JSON.stringify(backups));
+    if (isStorageLockedMissingKey()) {
+      return;
+    }
+    const serialized = encryptStorageValueIfLocked(JSON.stringify(backups));
+    localStorage.setItem(CLOUD_BACKUPS_STORAGE_KEY, serialized);
   } catch (err) {
     console.error('Failed to save cloud backups to storage:', err);
   }

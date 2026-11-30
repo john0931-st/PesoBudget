@@ -108,11 +108,19 @@ export function isOtpChallengeActive(): boolean {
   return pendingOtpChallengeActive;
 }
 
-export function markEmailOtpVerifiedLocally(email: string, verifiedAt: string): void {
+export function markEmailOtpVerifiedLocally(
+  email: string,
+  verifiedAt: string,
+  uid?: string | null
+): void {
   try {
     localStorage.setItem(
       OTP_VERIFIED_EMAIL_KEY,
-      JSON.stringify({ email: email.trim().toLowerCase(), verifiedAt })
+      JSON.stringify({
+        uid: uid ? String(uid) : undefined,
+        email: email.trim().toLowerCase(),
+        verifiedAt,
+      })
     );
   } catch {
     // ignore storage errors
@@ -127,14 +135,24 @@ export function clearLocalEmailOtpVerification(): void {
   }
 }
 
-export function isEmailOtpVerifiedLocally(email?: string | null): boolean {
+export function isEmailOtpVerifiedLocally(
+  email?: string | null,
+  uid?: string | null
+): boolean {
   if (!email) return false;
   try {
     const raw = localStorage.getItem(OTP_VERIFIED_EMAIL_KEY);
     if (!raw) return false;
-    const parsed = JSON.parse(raw) as { email?: string; verifiedAt?: string };
+    const parsed = JSON.parse(raw) as {
+      uid?: string;
+      email?: string;
+      verifiedAt?: string;
+    };
+    const uidMatches =
+      !uid || !parsed.uid ? Boolean(parsed.uid) === Boolean(uid) : parsed.uid === uid;
     return (
       Boolean(parsed.verifiedAt) &&
+      uidMatches &&
       String(parsed.email || '').toLowerCase() === email.trim().toLowerCase()
     );
   } catch {
@@ -433,7 +451,7 @@ export async function completeGoogleSignInWithOtp(
   user: User,
   otpVerifiedAt: string
 ): Promise<{ role: UserRole; status: UserAccessStatus; otpVerifiedAt?: string }> {
-  markEmailOtpVerifiedLocally(user.email || '', otpVerifiedAt);
+  markEmailOtpVerifiedLocally(user.email || '', otpVerifiedAt, user.uid);
   setOtpChallengeActive(false);
   return ensureUserProfileDoc(user, {
     autoBackupEnabled: true,

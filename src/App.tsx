@@ -424,9 +424,18 @@ export default function App() {
 
       if (user) {
         const email = user.email || '';
-        const verifiedLocally = isEmailOtpVerifiedLocally(email);
-        let accessProfile = await fetchUserAccessProfile(user.uid);
-        const hasVerifiedSession = verifiedLocally || Boolean(accessProfile?.otpVerifiedAt);
+        const verifiedLocally = isEmailOtpVerifiedLocally(email, user.uid);
+        let accessProfile: Awaited<ReturnType<typeof fetchUserAccessProfile>> = null;
+        let serverProfileChecked = false;
+        try {
+          accessProfile = await fetchUserAccessProfile(user.uid);
+          serverProfileChecked = true;
+        } catch {
+          serverProfileChecked = false;
+        }
+        const hasVerifiedSession = serverProfileChecked
+          ? Boolean(accessProfile?.otpVerifiedAt)
+          : typeof navigator !== 'undefined' && !navigator.onLine && verifiedLocally;
 
         if (!hasVerifiedSession) {
           // Strict rule: do not auto-sign-in without Gmail code verification

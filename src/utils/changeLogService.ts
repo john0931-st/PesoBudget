@@ -1,13 +1,38 @@
-import { ChangeLogEntry, ChangeLogAction } from '../types/changelog';
+import { ChangeLogEntry } from '../types/changelog';
+import {
+  decryptStorageValueIfEncrypted,
+  encryptStorageValueIfLocked,
+  hasActiveSessionDataKey,
+  isPortableLockConfigured,
+  isStorageLockedMissingKey,
+} from './portableCrypto';
 
 const STORAGE_KEY = 'pesobudget_changelog_v1';
 const LISTENERS: Array<() => void> = [];
+
+function writeChangeLogsToStorage(entries: ChangeLogEntry[]): void {
+  if (isStorageLockedMissingKey()) return;
+  const serialized = encryptStorageValueIfLocked(JSON.stringify(entries));
+  localStorage.setItem(STORAGE_KEY, serialized);
+}
 
 export function getChangeLogs(): ChangeLogEntry[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    return JSON.parse(raw);
+    const decrypted = decryptStorageValueIfEncrypted(raw);
+    if (decrypted.status === 'locked' || decrypted.status === 'error') {
+      return [];
+    }
+    const parsed = JSON.parse(decrypted.value);
+    if (
+      decrypted.status === 'plaintext' &&
+      isPortableLockConfigured() &&
+      hasActiveSessionDataKey()
+    ) {
+      writeChangeLogsToStorage(parsed);
+    }
+    return parsed;
   } catch (err) {
     console.error('Failed to parse change logs from storage:', err);
     return [];
@@ -56,10 +81,11 @@ export function addChangeLog(
   };
 
   try {
+    if (isStorageLockedMissingKey()) return newEntry;
     const existing = getChangeLogs();
     // Keep up to 500 entries to prevent localstorage overflow
     const updated = [newEntry, ...existing].slice(0, 500);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    writeChangeLogsToStorage(updated);
     notifyListeners();
   } catch (err) {
     console.error('Failed to save change log:', err);
@@ -79,7 +105,8 @@ export function clearChangeLogs(): void {
 
 export function replaceChangeLogs(entries: ChangeLogEntry[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, 500)));
+    if (isStorageLockedMissingKey()) return;
+    writeChangeLogsToStorage(entries.slice(0, 500));
     notifyListeners();
   } catch (err) {
     console.error('Failed to replace change logs:', err);
@@ -88,6 +115,7 @@ export function replaceChangeLogs(entries: ChangeLogEntry[]): void {
 
 export function clearChangeLogsForYear(year: number): void {
   try {
+    if (isStorageLockedMissingKey()) return;
     const existing = getChangeLogs();
     const filtered = existing.filter((log) => {
       if (log.year !== undefined && log.year !== null) {
@@ -98,7 +126,7 @@ export function clearChangeLogsForYear(year: number): void {
       }
       return false;
     });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+    writeChangeLogsToStorage(filtered);
     notifyListeners();
   } catch (err) {
     console.error('Failed to clear change logs for year:', err);

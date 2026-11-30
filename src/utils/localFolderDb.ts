@@ -11,7 +11,9 @@ import { getOfflineChanges, type OfflineChangeItem } from './offlineQueue';
 import { getActiveMonthId } from './storage';
 import {
   decryptTextWithPassword,
+  decryptTextWithPasswordAsync,
   encryptTextWithPassword,
+  encryptTextWithPasswordAsync,
   getActivePortablePassword,
   isEncryptedEnvelope,
   type EncryptedEnvelope,
@@ -182,6 +184,128 @@ export function buildOrganizedDatabaseFiles(params: {
   };
 }
 
+export async function buildOrganizedDatabaseFilesAsync(params: {
+  months: Record<string, MonthData>;
+  years: number[];
+  securityProfile: UserSecurityProfile;
+  activeMonthId?: string;
+  password?: string | null;
+}): Promise<DatabaseFilesSnapshot> {
+  const { months, years, securityProfile, activeMonthId } = params;
+  const effectivePassword =
+    params.password !== undefined ? params.password : getActivePortablePassword();
+  const now = new Date().toISOString();
+  const changeLogs = getChangeLogs();
+  const offlineQueue = getOfflineChanges();
+  const currentActiveId = activeMonthId || getActiveMonthId();
+
+  const sanitizedProfile = {
+    email: securityProfile.email || '',
+    name: securityProfile.name || '',
+    autoBackupEnabled: securityProfile.autoBackupEnabled ?? true,
+    autoRestoreEnabled: securityProfile.autoRestoreEnabled ?? true,
+    lastBackupTime: securityProfile.lastBackupTime || null,
+  };
+
+  const sheetsPayload = {
+    schemaVersion: 1,
+    updatedAt: now,
+    activeMonthId: currentActiveId,
+    monthsCount: Object.keys(months).length,
+    months,
+  };
+
+  const yearsPayload = {
+    schemaVersion: 1,
+    updatedAt: now,
+    years,
+  };
+
+  const changelogPayload = {
+    schemaVersion: 1,
+    updatedAt: now,
+    count: changeLogs.length,
+    entries: changeLogs,
+  };
+
+  const settingsPayload = {
+    schemaVersion: 1,
+    updatedAt: now,
+    profile: sanitizedProfile,
+  };
+
+  const offlineQueuePayload = {
+    schemaVersion: 1,
+    updatedAt: now,
+    count: offlineQueue.length,
+    pendingChanges: offlineQueue,
+  };
+
+  const allInOnePayload = {
+    appName: 'PesoBudget',
+    schemaVersion: 2,
+    updatedAt: now,
+    activeMonthId: currentActiveId,
+    months,
+    years,
+    changeLogs,
+    offlineQueue,
+    profile: sanitizedProfile,
+  };
+
+  const serializeMaybeEncrypted = async (obj: unknown): Promise<string> => {
+    const raw = JSON.stringify(obj, null, 2);
+    if (effectivePassword) {
+      const env = await encryptTextWithPasswordAsync(raw, effectivePassword, true);
+      return JSON.stringify(env, null, 2);
+    }
+    return raw;
+  };
+
+  const databaseInfoPayload = {
+    appName: 'PesoBudget',
+    appTitle: 'PesoBudget - Smart Expense & Payroll Tracker',
+    passwordProtected: Boolean(effectivePassword),
+    folderStructure: {
+      root: 'PesoBudget/',
+      htmlEntry: 'PesoBudget/index.html',
+      assetsFolder: 'PesoBudget/app/',
+      databaseFolder: 'PesoBudget/data/',
+    },
+    files: [
+      'data/pesobudget-database.json',
+      'data/sheets.json',
+      'data/years.json',
+      'data/changelog.json',
+      'data/settings.json',
+      'data/offline-queue.json',
+      'data/database-info.json',
+    ],
+    totalSheets: Object.keys(months).length,
+    totalYears: years.length,
+    totalChangeLogs: changeLogs.length,
+    lastUpdatedAt: now,
+  };
+
+  const [sheetsJson, yearsJson, changelogJson, offlineQueueJson, allInOneJson] = await Promise.all([
+    serializeMaybeEncrypted(sheetsPayload),
+    serializeMaybeEncrypted(yearsPayload),
+    serializeMaybeEncrypted(changelogPayload),
+    serializeMaybeEncrypted(offlineQueuePayload),
+    serializeMaybeEncrypted(allInOnePayload),
+  ]);
+
+  return {
+    sheetsJson,
+    yearsJson,
+    changelogJson,
+    settingsJson: JSON.stringify(settingsPayload, null, 2),
+    offlineQueueJson,
+    databaseInfoJson: JSON.stringify(databaseInfoPayload, null, 2),
+    allInOneJson,
+  };
+}
+
 async function writeTextFile(dir: DirectoryHandleLike, fileName: string, content: string): Promise<void> {
   const fileHandle = await dir.getFileHandle(fileName, { create: true });
   const writable = await fileHandle.createWritable();
@@ -204,7 +328,7 @@ async function readJsonFileIfExists<T>(
       if (!pw) {
         throw new Error('ENCRYPTED_FOLDER_NEEDS_PASSWORD');
       }
-      const decrypted = decryptTextWithPassword(parsed, pw);
+      const decrypted = await decryptTextWithPasswordAsync(parsed, pw);
       return JSON.parse(decrypted) as T;
     }
     return parsed as T;
@@ -361,7 +485,7 @@ export async function writeSnapshotToConnectedFolder(params: {
   if (!activeDataDirHandle) return false;
 
   isAutoSyncArmed = true;
-  const snapshot = buildOrganizedDatabaseFiles(params);
+  const snapshot = await buildOrganizedDatabaseFilesAsync(params);
   await Promise.all([
     writeTextFile(activeDataDirHandle, 'pesobudget-database.json', snapshot.allInOneJson),
     writeTextFile(activeDataDirHandle, 'sheets.json', snapshot.sheetsJson),
@@ -441,12 +565,38 @@ export function downloadAllInOneDatabaseJson(params: {
 }): { filename: string; isEncrypted: boolean } {
   const effectivePassword =
     params.password !== undefined ? params.password : getActivePortablePassword();
-  const snapshot = buildOrganizedDatabaseFiles({
-    ...params,
-    password: effectivePassword,
-  });
+  const { months, years, securityProfile, activeMonthId } = params;
+  const now = new Date().toISOString();
+  const changeLogs = getChangeLogs();
+  const offlineQueue = getOfflineChanges();
+  const currentActiveId = activeMonthId || getActiveMonthId();
 
-  const blob = new Blob([snapshot.allInOneJson], {
+  const sanitizedProfile = {
+    email: securityProfile.email || '',
+    name: securityProfile.name || '',
+    autoBackupEnabled: securityProfile.autoBackupEnabled ?? true,
+    autoRestoreEnabled: securityProfile.autoRestoreEnabled ?? true,
+    lastBackupTime: securityProfile.lastBackupTime || null,
+  };
+
+  const allInOnePayload = {
+    appName: 'PesoBudget',
+    schemaVersion: 2,
+    updatedAt: now,
+    activeMonthId: currentActiveId,
+    months,
+    years,
+    changeLogs,
+    offlineQueue,
+    profile: sanitizedProfile,
+  };
+
+  const rawJson = JSON.stringify(allInOnePayload, null, 2);
+  const outputJson = effectivePassword
+    ? JSON.stringify(encryptTextWithPassword(rawJson, effectivePassword), null, 2)
+    : rawJson;
+
+  const blob = new Blob([outputJson], {
     type: 'application/json;charset=utf-8',
   });
   const filename = 'PesoBudget-Database.json';
@@ -602,6 +752,153 @@ export function parseSelectedDatabaseFiles(
     }
 
     // Sheets / months (sheets.json, all-in-one pesobudget-database.json, or raw MonthData map/array)
+    const looksLikeMonthsContainer =
+      Boolean(obj.months && typeof obj.months === 'object') ||
+      Array.isArray(doc) ||
+      Object.values(obj).some(
+        (v) =>
+          Boolean(v) &&
+          typeof v === 'object' &&
+          'rows' in (v as Record<string, unknown>) &&
+          'name' in (v as Record<string, unknown>)
+      );
+
+    if (looksLikeMonthsContainer) {
+      const sheetImport = parseJSONBackup(JSON.stringify(doc), mergedMonths);
+      if (sheetImport.success) {
+        mergedMonths = sheetImport.data;
+        loadedDatabase.months = mergedMonths;
+        importedMonthsCount += sheetImport.importedMonthsCount;
+        loadedParts.add('sheets');
+      }
+    }
+  }
+
+  const partsList = Array.from(loadedParts);
+  if (partsList.length === 0) {
+    return {
+      status: 'error',
+      message: 'Selected JSON file(s) did not contain PesoBudget sheets, years, or logs.',
+    };
+  }
+
+  return {
+    status: 'ok',
+    database: loadedDatabase,
+    loadedParts: partsList,
+    importedMonthsCount,
+  };
+}
+
+export async function parseSelectedDatabaseFilesAsync(
+  files: Array<{ name: string; text: string }>,
+  existingMonths: Record<string, MonthData>,
+  passwordOverride?: string | null
+): Promise<ParseDatabaseFilesResult> {
+  if (!files || files.length === 0) {
+    return { status: 'error', message: 'No JSON files selected.' };
+  }
+
+  const effectivePw = passwordOverride ?? getActivePortablePassword();
+  const encryptedFileNames: string[] = [];
+  const decodedDocs: Array<{ name: string; doc: unknown }> = [];
+
+  for (const file of files) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(file.text);
+    } catch {
+      return {
+        status: 'error',
+        message: `"${file.name}" is not a valid JSON file.`,
+      };
+    }
+
+    if (isEncryptedEnvelope(parsed)) {
+      if (!effectivePw) {
+        encryptedFileNames.push(file.name);
+        continue;
+      }
+      try {
+        const plainText = await decryptTextWithPasswordAsync(parsed as EncryptedEnvelope, effectivePw);
+        parsed = JSON.parse(plainText);
+      } catch {
+        encryptedFileNames.push(file.name);
+        continue;
+      }
+    }
+
+    decodedDocs.push({ name: file.name, doc: parsed });
+  }
+
+  if (encryptedFileNames.length > 0) {
+    return {
+      status: 'needs_password',
+      encryptedFileNames,
+    };
+  }
+
+  const loadedDatabase: LoadedFolderDatabase = {};
+  const loadedParts = new Set<string>();
+  let importedMonthsCount = 0;
+  let mergedMonths: Record<string, MonthData> = { ...existingMonths };
+
+  for (const { doc } of decodedDocs) {
+    if (!doc || typeof doc !== 'object') continue;
+
+    if (Array.isArray(doc)) {
+      const numericYears = doc
+        .map((y) => Number(y))
+        .filter((y) => Number.isInteger(y) && y >= 2000 && y <= 2100);
+      if (numericYears.length > 0 && numericYears.length === doc.length) {
+        loadedDatabase.years = Array.from(
+          new Set([...(loadedDatabase.years || []), ...numericYears])
+        ).sort((a, b) => a - b);
+        loadedParts.add('years');
+        continue;
+      }
+    }
+
+    const obj = doc as Record<string, unknown>;
+    if ('folderStructure' in obj && 'files' in obj && !('months' in obj)) continue;
+    if ('profile' in obj && !('months' in obj) && !('years' in obj)) continue;
+
+    if (Array.isArray(obj.years)) {
+      const validYears = obj.years
+        .map((y) => Number(y))
+        .filter((y) => Number.isInteger(y) && y >= 2000 && y <= 2100);
+      if (validYears.length > 0) {
+        loadedDatabase.years = Array.from(
+          new Set([...(loadedDatabase.years || []), ...validYears])
+        ).sort((a, b) => a - b);
+        loadedParts.add('years');
+      }
+    }
+
+    const rawLogs = Array.isArray(obj.changeLogs)
+      ? obj.changeLogs
+      : Array.isArray(obj.entries)
+        ? obj.entries
+        : null;
+    if (rawLogs) {
+      loadedDatabase.changeLogs = rawLogs as ChangeLogEntry[];
+      loadedParts.add('changelog');
+    }
+
+    const rawQueue = Array.isArray(obj.offlineQueue)
+      ? obj.offlineQueue
+      : Array.isArray(obj.pendingChanges)
+        ? obj.pendingChanges
+        : null;
+    if (rawQueue) {
+      loadedDatabase.offlineQueue = rawQueue as OfflineChangeItem[];
+      loadedParts.add('offline-queue');
+    }
+
+    if (typeof obj.activeMonthId === 'string' && obj.activeMonthId.trim()) {
+      loadedDatabase.activeMonthId = obj.activeMonthId;
+    }
+
     const looksLikeMonthsContainer =
       Boolean(obj.months && typeof obj.months === 'object') ||
       Array.isArray(doc) ||

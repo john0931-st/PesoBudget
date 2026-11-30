@@ -9,11 +9,11 @@ import JSZip from 'jszip';
 import type { MonthData, UserSecurityProfile } from '../types/budget';
 import { getChangeLogs } from './changeLogService';
 import { getOfflineChanges } from './offlineQueue';
-import { buildOrganizedDatabaseFiles } from './localFolderDb';
+import { buildOrganizedDatabaseFilesAsync } from './localFolderDb';
 import { getActiveMonthId } from './storage';
 import {
-  createPortableLockMetadata,
-  encryptTextWithPassword,
+  createPortableLockMetadataAsync,
+  encryptTextWithPasswordAsync,
   type EncryptedEnvelope,
   type PortableLockMetadata,
 } from './portableCrypto';
@@ -189,7 +189,7 @@ export async function exportPortableAppFolderZip(params: {
   const trimmedPassword = params.lockPassword?.trim() ? params.lockPassword : '';
   const isEncrypted = trimmedPassword.length > 0;
 
-  const dbFiles = buildOrganizedDatabaseFiles({
+  const dbFiles = await buildOrganizedDatabaseFilesAsync({
     months: params.months,
     years: params.years,
     securityProfile: params.securityProfile,
@@ -210,8 +210,8 @@ export async function exportPortableAppFolderZip(params: {
 
   let indexHtml: string;
   if (isEncrypted) {
-    const lockMeta = createPortableLockMetadata(trimmedPassword, params.lockHint);
-    const encryptedSeed = encryptTextWithPassword(seedJson, trimmedPassword);
+    const lockMeta = await createPortableLockMetadataAsync(trimmedPassword, params.lockHint);
+    const encryptedSeed = await encryptTextWithPasswordAsync(seedJson, trimmedPassword, true);
     indexHtml = buildPortableIndexHtml({
       css: bundle.css,
       js: bundle.js,
