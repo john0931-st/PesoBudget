@@ -58,7 +58,7 @@ export function exportMonthToCSV(month: MonthData): void {
 /**
  * Exports ALL months (January to Present) to a consolidated multi-month CSV
  */
-export function exportAllMonthsToCSV(months: Record<string, MonthData>): void {
+export function exportAllMonthsToCSV(months: Record<string, MonthData>, yearLabel?: number): void {
   const currencyCode = getActiveCurrencyConfig().code;
   const lines: string[] = [];
   lines.push(`"Month","Payments","Monthly (${currencyCode})","15th (${currencyCode})","Remarks","Notes"`);
@@ -92,29 +92,30 @@ export function exportAllMonthsToCSV(months: Record<string, MonthData>): void {
     }
   }
 
-  triggerDownload(
-    lines.join('\n'),
-    `pesobudget_all_months_jan_to_present.csv`,
-    'text/csv;charset=utf-8;'
-  );
+  const filename = yearLabel
+    ? `pesobudget_${yearLabel}_sheets.csv`
+    : `pesobudget_all_months_workbook.csv`;
+  triggerDownload(lines.join('\n'), filename, 'text/csv;charset=utf-8;');
 }
 
 /**
  * Exports complete backup in JSON format
  */
-export function exportAllMonthsToJSON(months: Record<string, MonthData>): void {
+export function exportAllMonthsToJSON(months: Record<string, MonthData>, yearLabel?: number): void {
   const payload = {
     version: '1.0',
     exportedAt: new Date().toISOString(),
+    ...(yearLabel ? { year: yearLabel } : {}),
     currency: getActiveCurrencyConfig().code,
     monthsCount: Object.keys(months).length,
     months,
   };
 
   const jsonStr = JSON.stringify(payload, null, 2);
+  const yearPart = yearLabel ? `${yearLabel}_` : '';
   triggerDownload(
     jsonStr,
-    `pesobudget_backup_${new Date().toISOString().slice(0, 10)}.json`,
+    `pesobudget_backup_${yearPart}${new Date().toISOString().slice(0, 10)}.json`,
     'application/json;charset=utf-8;'
   );
 }
@@ -175,14 +176,18 @@ export function downloadJanuaryToPresentTemplate(): void {
 /**
  * Exports complete 7-section Whole Overall Summary to CSV
  */
-export function exportSummaryToCSV(months: Record<string, MonthData>): void {
+export function exportSummaryToCSV(months: Record<string, MonthData>, yearLabel?: number): void {
   const combined = computeOverallWorkbookData(months);
   const grouped = groupSheetsByCalendarMonth(months);
   const historical = Object.values(grouped);
   const currencyCode = getActiveCurrencyConfig().code;
   const lines: string[] = [];
 
-  lines.push('"PESOBUDGET - OVERALL FINANCIAL SUMMARY & ANALYTICS REPORT"');
+  lines.push(
+    yearLabel
+      ? `"PESOBUDGET - ${yearLabel} FINANCIAL SUMMARY & ANALYTICS REPORT"`
+      : '"PESOBUDGET - OVERALL FINANCIAL SUMMARY & ANALYTICS REPORT"'
+  );
   lines.push(`"Generated: ${new Date().toLocaleDateString('en-PH')}"`);
   lines.push(`"Sheets Combined: ${combined.sheetCount}"`);
   lines.push('');
@@ -245,7 +250,10 @@ export function exportSummaryToCSV(months: Record<string, MonthData>): void {
     lines.push(`"${hm.displayName}","${hm.totalExpenses.toFixed(2)}","${hm.salaryVal.toFixed(2)}","${hm.governmentSavings.toFixed(2)}","${hm.personalSavings.toFixed(2)}","${hm.balanceVal.toFixed(2)}"`);
   });
 
-  triggerDownload(lines.join('\n'), 'pesobudget_whole_summary_report.csv', 'text/csv;charset=utf-8;');
+  const summaryFilename = yearLabel
+    ? `pesobudget_summary_${yearLabel}.csv`
+    : 'pesobudget_whole_summary_report.csv';
+  triggerDownload(lines.join('\n'), summaryFilename, 'text/csv;charset=utf-8;');
 }
 
 function triggerDownload(content: string, filename: string, mimeType: string): void {

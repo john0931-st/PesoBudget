@@ -2734,7 +2734,7 @@ export default function App() {
 
   // Handle triggered print or PDF generation
   const handleTriggerPrint = useCallback(
-    (targetSheet: 'active' | 'summary' | 'year' | 'changelog', isPdf: boolean) => {
+    (targetSheet: 'active' | 'summary' | 'year' | 'all' | 'changelog', isPdf: boolean) => {
       const yearMonths: Record<string, MonthData> = {};
       Object.entries(months).forEach(([k, m]) => {
         if ((m.year && m.year === selectedYear) || (m.name && m.name.includes(String(selectedYear)))) {

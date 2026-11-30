@@ -106,9 +106,8 @@ export function clearChangeLogsForYear(year: number): void {
 }
 
 
-export function exportChangeLogsToCSV(entries: ChangeLogEntry[]): void {
+export function exportChangeLogsToCSV(entries: ChangeLogEntry[], yearLabel?: number): void {
   if (!entries || entries.length === 0) {
-    alert('No change logs to export.');
     return;
   }
 
@@ -130,7 +129,8 @@ export function exportChangeLogsToCSV(entries: ChangeLogEntry[]): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
-  link.setAttribute('download', `Budget_Change_Log_${new Date().toISOString().slice(0, 10)}.csv`);
+  const yearPart = yearLabel ? `${yearLabel}_` : '';
+  link.setAttribute('download', `Budget_Change_Log_${yearPart}${new Date().toISOString().slice(0, 10)}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

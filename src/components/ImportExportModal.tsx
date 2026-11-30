@@ -1,5 +1,6 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { MonthData } from '../types/budget';
+import { ChangeLogEntry } from '../types/changelog';
 import { parseCSVData, parseJSONBackup, ImportResult } from '../utils/importer';
 import {
   exportMonthToExcel,
@@ -13,8 +14,9 @@ import {
   exportSummaryToCSV,
   exportAllMonthsToJSON,
 } from '../utils/exporter';
+import { extractMonthKey } from '../utils/monthGrouping';
 import { generateJanuaryToPresentHistory } from '../utils/historyGenerator';
-import { getChangeLogs, exportChangeLogsToCSV } from '../utils/changeLogService';
+import { getChangeLogs, subscribeChangeLogs, exportChangeLogsToCSV } from '../utils/changeLogService';
 import { getStoredPortableLock, type PortableLockMetadata } from '../utils/portableCrypto';
 import { downloadBudgetPdf, printBudgetDirectly } from '../utils/printService';
 import { PasswordConfirmModal } from './PasswordConfirmModal';
@@ -47,7 +49,10 @@ interface ImportExportModalProps {
   currentMonth?: MonthData;
   currentYear?: number;
   onImportSuccess: (updatedMonths: Record<string, MonthData>, activeMonthId?: string) => void;
-  onTriggerPrint: (targetSheet: 'active' | 'summary' | 'year' | 'changelog', isPdf: boolean) => void;
+  onTriggerPrint: (
+    targetSheet: 'active' | 'summary' | 'year' | 'all' | 'changelog',
+    isPdf: boolean
+  ) => void;
 }
 
 export const ImportExportModal: React.FC<ImportExportModalProps> = ({
@@ -70,11 +75,20 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   }>({ type: 'idle', message: '' });
 
   // Export selection options
-  const [exportSheetTarget, setExportSheetTarget] = useState<'active' | 'summary' | 'year' | 'all' | 'changelog'>('summary');
+  const [selectedExportYear, setSelectedExportYear] = useState<number | null>(null);
+  const [selectedExportSheetId, setSelectedExportSheetId] = useState<string>('');
+  const [exportSheetTarget, setExportSheetTarget] = useState<
+    'active' | 'summary' | 'year' | 'all' | 'changelog' | null
+  >('summary');
   const [exportFormat, setExportFormat] = useState<'xlsx' | 'csv' | 'json'>('xlsx');
+  const [allChangeLogs, setAllChangeLogs] = useState<ChangeLogEntry[]>(() => getChangeLogs());
 
   // Print selection options
-  const [printSheetTarget, setPrintSheetTarget] = useState<'active' | 'summary' | 'year' | 'changelog'>('active');
+  const [selectedPrintYear, setSelectedPrintYear] = useState<number | null>(null);
+  const [selectedPrintSheetId, setSelectedPrintSheetId] = useState<string>('');
+  const [printSheetTarget, setPrintSheetTarget] = useState<
+    'active' | 'summary' | 'year' | 'all' | 'changelog' | null
+  >('active');
   const [showSeedConfirm, setShowSeedConfirm] = useState(false);
   const [passwordConfirmRequest, setPasswordConfirmRequest] = useState<{
     title: string;
@@ -90,6 +104,16 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Sync change logs whenever modal is open
+  useEffect(() => {
+    if (!isOpen) return;
+    setAllChangeLogs(getChangeLogs());
+    const unsubscribe = subscribeChangeLogs(() => {
+      setAllChangeLogs(getChangeLogs());
+    });
+    return unsubscribe;
+  }, [isOpen]);
+
   // Safe month collection and filtering
   const safeMonths = useMemo(() => months || {}, [months]);
   const totalMonthsCount = useMemo(() => Object.keys(safeMonths).length, [safeMonths]);
@@ -97,19 +121,186 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   // Safe current month name
   const currentMonthName = useMemo(() => currentMonth?.name || 'Active Month', [currentMonth]);
 
-  // Filter months for selected year
-  const yearMonths = useMemo(() => {
-    const filtered: Record<string, MonthData> = {};
+  // Group sheets & summaries by year
+  const sheetsByYear = useMemo(() => {
+    const grouped: Record<number, Record<string, MonthData>> = {};
     Object.entries(safeMonths).forEach(([k, m]) => {
       if (!m) return;
-      if ((m.year && m.year === currentYear) || (m.name && m.name.includes(String(currentYear)))) {
-        filtered[k] = m;
-      }
+      const yr = m.year || extractMonthKey(m).year;
+      if (!yr) return;
+      if (!grouped[yr]) grouped[yr] = {};
+      grouped[yr][k] = m;
     });
-    return Object.keys(filtered).length > 0 ? filtered : safeMonths;
-  }, [safeMonths, currentYear]);
+    return grouped;
+  }, [safeMonths]);
 
-  const yearMonthsCount = useMemo(() => Object.keys(yearMonths).length, [yearMonths]);
+  // Group change logs by year
+  const logsByYear = useMemo(() => {
+    const grouped: Record<number, ChangeLogEntry[]> = {};
+    allChangeLogs.forEach((log) => {
+      let yr: number | null = null;
+      if (log.year !== undefined && log.year !== null) {
+        yr = log.year;
+      } else if (log.timestamp) {
+        const parsed = new Date(log.timestamp).getFullYear();
+        if (!Number.isNaN(parsed)) yr = parsed;
+      }
+      if (!yr) return;
+      if (!grouped[yr]) grouped[yr] = [];
+      grouped[yr].push(log);
+    });
+    return grouped;
+  }, [allChangeLogs]);
+
+  // All years that actually have sheets, summary, or change log data
+  const yearsWithData = useMemo(() => {
+    const yearSet = new Set<number>();
+    Object.entries(sheetsByYear).forEach(([yrStr, map]) => {
+      if (Object.keys(map).length > 0) yearSet.add(Number(yrStr));
+    });
+    Object.entries(logsByYear).forEach(([yrStr, list]) => {
+      if (list.length > 0) yearSet.add(Number(yrStr));
+    });
+    return Array.from(yearSet).sort((a, b) => a - b);
+  }, [sheetsByYear, logsByYear]);
+
+  const hasMultipleYearsWithData = yearsWithData.length > 1;
+
+  // Reset export year selection cleanly each time modal opens
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      const latestLogs = getChangeLogs();
+      const logYearSet = new Set<number>();
+      latestLogs.forEach((log) => {
+        const yr =
+          log.year !== undefined && log.year !== null
+            ? log.year
+            : log.timestamp
+            ? new Date(log.timestamp).getFullYear()
+            : null;
+        if (yr && !Number.isNaN(yr)) logYearSet.add(yr);
+      });
+      const combinedYears = Array.from(
+        new Set<number>([
+          ...Object.entries(sheetsByYear)
+            .filter(([, map]) => Object.keys(map).length > 0)
+            .map(([yr]) => Number(yr)),
+          ...Array.from(logYearSet),
+        ])
+      ).sort((a, b) => a - b);
+
+      if (combinedYears.length > 1) {
+        setSelectedExportYear(null);
+        setSelectedExportSheetId('');
+        setExportSheetTarget(null);
+
+        setSelectedPrintYear(null);
+        setSelectedPrintSheetId('');
+        setPrintSheetTarget(null);
+      } else {
+        const onlyYear = combinedYears[0] ?? currentYear;
+        setSelectedExportYear(onlyYear);
+        setSelectedPrintYear(onlyYear);
+        const yrSheets = sheetsByYear[onlyYear] || {};
+        const yrSheetList = Object.values(yrSheets);
+        const defaultSheetId =
+          currentMonth && yrSheets[currentMonth.id]
+            ? currentMonth.id
+            : yrSheetList.length > 0
+            ? yrSheetList[yrSheetList.length - 1].id
+            : '';
+        setSelectedExportSheetId(defaultSheetId);
+        setSelectedPrintSheetId(defaultSheetId);
+
+        const onlyYearLogsCount = latestLogs.filter((log) => {
+          const yr =
+            log.year !== undefined && log.year !== null
+              ? log.year
+              : log.timestamp
+              ? new Date(log.timestamp).getFullYear()
+              : null;
+          return yr === onlyYear;
+        }).length;
+        setExportSheetTarget(
+          yrSheetList.length > 0 ? 'summary' : onlyYearLogsCount > 0 ? 'changelog' : null
+        );
+        setPrintSheetTarget(
+          yrSheetList.length > 0 ? 'active' : onlyYearLogsCount > 0 ? 'changelog' : null
+        );
+      }
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, sheetsByYear, currentYear, currentMonth]);
+
+  const effectiveExportYear: number | null = hasMultipleYearsWithData
+    ? selectedExportYear
+    : yearsWithData[0] ?? currentYear;
+
+  const exportYearMonths = useMemo(() => {
+    if (effectiveExportYear === null) return {};
+    return sheetsByYear[effectiveExportYear] || {};
+  }, [sheetsByYear, effectiveExportYear]);
+
+  const exportYearMonthsList = useMemo(
+    () => Object.values(exportYearMonths),
+    [exportYearMonths]
+  );
+
+  const exportYearSheetsCount = exportYearMonthsList.length;
+
+  const exportYearLogs = useMemo(() => {
+    if (effectiveExportYear === null) return [];
+    return logsByYear[effectiveExportYear] || [];
+  }, [logsByYear, effectiveExportYear]);
+
+  const exportYearLogsCount = exportYearLogs.length;
+
+  const targetSingleSheet: MonthData | undefined = useMemo(() => {
+    if (exportYearMonthsList.length === 0) return undefined;
+    if (selectedExportSheetId && exportYearMonths[selectedExportSheetId]) {
+      return exportYearMonths[selectedExportSheetId];
+    }
+    if (currentMonth && exportYearMonths[currentMonth.id]) {
+      return exportYearMonths[currentMonth.id];
+    }
+    return exportYearMonthsList[exportYearMonthsList.length - 1];
+  }, [exportYearMonths, exportYearMonthsList, selectedExportSheetId, currentMonth]);
+
+  // Derived Print / PDF year & sheet selections
+  const effectivePrintYear: number | null = hasMultipleYearsWithData
+    ? selectedPrintYear
+    : yearsWithData[0] ?? currentYear;
+
+  const printYearMonths = useMemo(() => {
+    if (effectivePrintYear === null) return {};
+    return sheetsByYear[effectivePrintYear] || {};
+  }, [sheetsByYear, effectivePrintYear]);
+
+  const printYearMonthsList = useMemo(
+    () => Object.values(printYearMonths),
+    [printYearMonths]
+  );
+
+  const printYearSheetsCount = printYearMonthsList.length;
+
+  const printYearLogs = useMemo(() => {
+    if (effectivePrintYear === null) return [];
+    return logsByYear[effectivePrintYear] || [];
+  }, [logsByYear, effectivePrintYear]);
+
+  const printYearLogsCount = printYearLogs.length;
+
+  const targetPrintSingleSheet: MonthData | undefined = useMemo(() => {
+    if (printYearMonthsList.length === 0) return undefined;
+    if (selectedPrintSheetId && printYearMonths[selectedPrintSheetId]) {
+      return printYearMonths[selectedPrintSheetId];
+    }
+    if (currentMonth && printYearMonths[currentMonth.id]) {
+      return printYearMonths[currentMonth.id];
+    }
+    return printYearMonthsList[printYearMonthsList.length - 1];
+  }, [printYearMonths, printYearMonthsList, selectedPrintSheetId, currentMonth]);
 
   // Conditional return only AFTER all hooks are defined
   if (!isOpen) return null;
@@ -233,58 +424,85 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     );
   };
 
+  const handleSelectExportYear = (yr: number) => {
+    setSelectedExportYear(yr);
+    const yrSheets = sheetsByYear[yr] || {};
+    const yrSheetList = Object.values(yrSheets);
+    const yrLogs = logsByYear[yr] || [];
+
+    if (currentMonth && yrSheets[currentMonth.id]) {
+      setSelectedExportSheetId(currentMonth.id);
+    } else if (yrSheetList.length > 0) {
+      setSelectedExportSheetId(yrSheetList[yrSheetList.length - 1].id);
+    } else {
+      setSelectedExportSheetId('');
+    }
+
+    if (exportSheetTarget === 'all' || exportSheetTarget === null) {
+      setExportSheetTarget(yrSheetList.length > 0 ? 'summary' : yrLogs.length > 0 ? 'changelog' : null);
+    } else if (exportSheetTarget === 'changelog' && yrLogs.length === 0 && yrSheetList.length > 0) {
+      setExportSheetTarget('summary');
+    } else if (
+      (exportSheetTarget === 'active' || exportSheetTarget === 'summary' || exportSheetTarget === 'year') &&
+      yrSheetList.length === 0 &&
+      yrLogs.length > 0
+    ) {
+      setExportSheetTarget('changelog');
+    }
+  };
+
   const executeExport = () => {
+    if (!exportSheetTarget) return;
     let exportedMessage = 'Export completed successfully.';
+    const yearNum = effectiveExportYear ?? undefined;
 
     if (exportSheetTarget === 'changelog') {
-      const logs = getChangeLogs();
-      exportChangeLogsToCSV(logs);
-      exportedMessage = `Exported Change Log ledger (${logs.length} entries) as CSV (.csv).`;
+      exportChangeLogsToCSV(exportYearLogs, yearNum);
+      exportedMessage = `Exported ${yearNum ? `${yearNum} ` : ''}Change Log ledger (${exportYearLogs.length} entries) as CSV (.csv).`;
     } else if (exportSheetTarget === 'summary') {
       if (exportFormat === 'xlsx') {
-        exportSummaryToExcel(safeMonths);
-        exportedMessage = 'Exported Whole Overall Summary (7 pages) as Excel (.xlsx).';
+        exportSummaryToExcel(exportYearMonths, yearNum);
+        exportedMessage = `Exported ${yearNum ? `${yearNum} ` : ''}Overall Summary (7 pages) as Excel (.xlsx).`;
       } else if (exportFormat === 'csv') {
-        exportSummaryToCSV(safeMonths);
-        exportedMessage = 'Exported Whole Overall Summary as CSV (.csv).';
+        exportSummaryToCSV(exportYearMonths, yearNum);
+        exportedMessage = `Exported ${yearNum ? `${yearNum} ` : ''}Overall Summary as CSV (.csv).`;
       } else {
-        exportAllMonthsToJSON(safeMonths);
-        exportedMessage = `Exported JSON Backup (${totalMonthsCount} month(s)) as .json.`;
+        exportAllMonthsToJSON(exportYearMonths, yearNum);
+        exportedMessage = `Exported ${yearNum ? `${yearNum} ` : ''}JSON Backup (${exportYearSheetsCount} month(s)) as .json.`;
       }
-    } else if (exportFormat === 'xlsx') {
-      if (exportSheetTarget === 'active' && currentMonth) {
-        exportMonthToExcel(currentMonth);
-        exportedMessage = `Exported ${currentMonthName} as Excel (.xlsx).`;
-      } else if (exportSheetTarget === 'year') {
-        exportAllMonthsToExcel(yearMonths);
-        exportedMessage = `Exported ${currentYear} Sheets (${yearMonthsCount} month(s)) as Excel (.xlsx).`;
-      } else {
+    } else if (exportSheetTarget === 'all') {
+      if (exportFormat === 'xlsx') {
         exportAllMonthsToExcel(safeMonths);
         exportedMessage = `Exported Entire Workbook (${totalMonthsCount} month(s)) as Excel (.xlsx).`;
-      }
-    } else if (exportFormat === 'csv') {
-      if (exportSheetTarget === 'active' && currentMonth) {
-        exportMonthToCSV(currentMonth);
-        exportedMessage = `Exported ${currentMonthName} as CSV (.csv).`;
-      } else if (exportSheetTarget === 'year') {
-        exportAllMonthsToCSV(yearMonths);
-        exportedMessage = `Exported ${currentYear} Sheets (${yearMonthsCount} month(s)) as CSV (.csv).`;
-      } else {
+      } else if (exportFormat === 'csv') {
         exportAllMonthsToCSV(safeMonths);
         exportedMessage = `Exported Entire Workbook (${totalMonthsCount} month(s)) as CSV (.csv).`;
-      }
-    } else if (exportFormat === 'json') {
-      if (exportSheetTarget === 'active' && currentMonth) {
-        const singleMonth: Record<string, MonthData> = { [currentMonth.id]: currentMonth };
-        exportAllMonthsToJSON(singleMonth);
-        exportedMessage = `Exported ${currentMonthName} JSON Backup (.json).`;
-      } else if (exportSheetTarget === 'year') {
-        exportAllMonthsToJSON(yearMonths);
-        exportedMessage = `Exported ${currentYear} Sheets (${yearMonthsCount} month(s)) JSON Backup (.json).`;
       } else {
         exportAllMonthsToJSON(safeMonths);
         exportedMessage = `Exported Entire Workbook (${totalMonthsCount} month(s)) JSON Backup (.json).`;
       }
+    } else if (exportSheetTarget === 'active') {
+      if (!targetSingleSheet) return;
+      if (exportFormat === 'xlsx') {
+        exportMonthToExcel(targetSingleSheet);
+        exportedMessage = `Exported ${targetSingleSheet.name} as Excel (.xlsx).`;
+      } else if (exportFormat === 'csv') {
+        exportMonthToCSV(targetSingleSheet);
+        exportedMessage = `Exported ${targetSingleSheet.name} as CSV (.csv).`;
+      } else {
+        const singleMonth: Record<string, MonthData> = { [targetSingleSheet.id]: targetSingleSheet };
+        exportAllMonthsToJSON(singleMonth, yearNum);
+        exportedMessage = `Exported ${targetSingleSheet.name} JSON Backup (.json).`;
+      }
+    } else if (exportFormat === 'xlsx') {
+      exportAllMonthsToExcel(exportYearMonths, yearNum);
+      exportedMessage = `Exported All ${yearNum ?? currentYear} Sheets (${exportYearSheetsCount} month(s)) as Excel (.xlsx).`;
+    } else if (exportFormat === 'csv') {
+      exportAllMonthsToCSV(exportYearMonths, yearNum);
+      exportedMessage = `Exported All ${yearNum ?? currentYear} Sheets (${exportYearSheetsCount} month(s)) as CSV (.csv).`;
+    } else if (exportFormat === 'json') {
+      exportAllMonthsToJSON(exportYearMonths, yearNum);
+      exportedMessage = `Exported All ${yearNum ?? currentYear} Sheets (${exportYearSheetsCount} month(s)) JSON Backup (.json).`;
     }
 
     setActionPopup({
@@ -295,6 +513,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   };
 
   const handleExecuteExport = () => {
+    if (!exportSheetTarget) return;
     const formatLabel =
       exportSheetTarget === 'changelog'
         ? 'CSV (.csv)'
@@ -310,21 +529,56 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     );
   };
 
+  const handleSelectPrintYear = (yr: number) => {
+    setSelectedPrintYear(yr);
+    const yrSheets = sheetsByYear[yr] || {};
+    const yrSheetList = Object.values(yrSheets);
+    const yrLogs = logsByYear[yr] || [];
+
+    if (currentMonth && yrSheets[currentMonth.id]) {
+      setSelectedPrintSheetId(currentMonth.id);
+    } else if (yrSheetList.length > 0) {
+      setSelectedPrintSheetId(yrSheetList[yrSheetList.length - 1].id);
+    } else {
+      setSelectedPrintSheetId('');
+    }
+
+    if (printSheetTarget === 'all' || printSheetTarget === null) {
+      setPrintSheetTarget(yrSheetList.length > 0 ? 'active' : yrLogs.length > 0 ? 'changelog' : null);
+    } else if (printSheetTarget === 'changelog' && yrLogs.length === 0 && yrSheetList.length > 0) {
+      setPrintSheetTarget('active');
+    } else if (
+      (printSheetTarget === 'active' || printSheetTarget === 'summary' || printSheetTarget === 'year') &&
+      yrSheetList.length === 0 &&
+      yrLogs.length > 0
+    ) {
+      setPrintSheetTarget('changelog');
+    }
+  };
+
   const handleExecutePrint = (isPdf: boolean) => {
+    if (!printSheetTarget) return;
+    if (printSheetTarget === 'active' && !targetPrintSingleSheet) return;
+
     const actionLabel = isPdf ? 'Save as PDF Document' : 'Print to Printer';
     const actionDesc = isPdf
       ? 'Enter your lock password to generate and download a formatted PDF report.'
       : 'Enter your lock password to open the printer dialog for your budget report.';
 
+    const resolvedYear = effectivePrintYear ?? currentYear;
+    const printCtx = {
+      months: safeMonths,
+      yearMonths: printYearMonths,
+      currentMonth: targetPrintSingleSheet,
+      currentYear: resolvedYear,
+      yearLabel: printSheetTarget === 'all' ? undefined : effectivePrintYear ?? undefined,
+      changeLogs: printYearLogs,
+    };
+
     requireLockPassword(actionLabel, actionDesc, () => {
       if (isPdf) {
         try {
-          const { filename, detail } = downloadBudgetPdf(printSheetTarget, {
-            months: safeMonths,
-            yearMonths,
-            currentMonth,
-            currentYear,
-          });
+          const { filename, detail } = downloadBudgetPdf(printSheetTarget, printCtx);
           setActionPopup({
             variant: 'success',
             title: 'PDF Saved Successful',
@@ -342,12 +596,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
       }
 
       try {
-        const { title, isEmbeddedFrame } = printBudgetDirectly(printSheetTarget, {
-          months: safeMonths,
-          yearMonths,
-          currentMonth,
-          currentYear,
-        });
+        const { title, isEmbeddedFrame } = printBudgetDirectly(printSheetTarget, printCtx);
         setActionPopup({
           variant: isEmbeddedFrame ? 'info' : 'success',
           title: 'Print Sent to Printer',
@@ -554,147 +803,298 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
             </div>
           )}
 
-          {/* TAB 1: EXPORT (With Sheet Selection Options) */}
+          {/* TAB 1: EXPORT (Year-Aware Detection + Multi-Year Picker + Standalone Entire Workbook) */}
           {activeTab === 'export' && (
             <div className="space-y-5">
-              {/* Step 1: Select What Sheet to Export */}
-              <div>
+              {/* Step 1: Select Year (Shown when multiple years have Sheets, Summary, or Change Log data) */}
+              {hasMultipleYearsWithData && (
+                <div>
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
+                    1. Select Year to Export (Years with Data):
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {yearsWithData.map((yr) => {
+                      const yrSheetCount = Object.keys(sheetsByYear[yr] || {}).length;
+                      const yrLogCount = (logsByYear[yr] || []).length;
+                      const isYrSelected = selectedExportYear === yr && exportSheetTarget !== 'all';
+
+                      return (
+                        <button
+                          key={yr}
+                          type="button"
+                          onClick={() => handleSelectExportYear(yr)}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
+                            isYrSelected
+                              ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/50 ring-2 ring-emerald-500/20'
+                              : selectedExportYear === yr
+                              ? 'border-emerald-400/70 bg-emerald-50/30 dark:bg-emerald-950/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 font-extrabold text-sm text-slate-900 dark:text-slate-100">
+                              <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>{yr}</span>
+                            </span>
+                            {yr === currentYear && (
+                              <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                                Current
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-tight">
+                            {yrSheetCount > 0
+                              ? `${yrSheetCount} sheet${yrSheetCount > 1 ? 's' : ''} · Summary`
+                              : 'No sheets'}
+                            {yrLogCount > 0 ? ` · ${yrLogCount} log${yrLogCount > 1 ? 's' : ''}` : ''}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Per-Year Export Options (Shown once a year is selected, or automatically when only 1 year has data) */}
+              {effectiveExportYear !== null ? (
+                <div>
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
+                    {hasMultipleYearsWithData
+                      ? `2. Select What to Export for ${effectiveExportYear}:`
+                      : `1. Select What to Export (${effectiveExportYear}):`}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {/* Option: Active / Single Sheet in Selected Year */}
+                    <div
+                      onClick={() => {
+                        if (exportYearSheetsCount > 0) setExportSheetTarget('active');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        exportYearSheetsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : exportSheetTarget === 'active'
+                          ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          exportSheetTarget === 'active'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {exportSheetTarget === 'active' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="truncate">
+                            {targetSingleSheet && currentMonth?.id === targetSingleSheet.id
+                              ? `Active Sheet (${targetSingleSheet.name})`
+                              : targetSingleSheet
+                              ? `Single Sheet (${targetSingleSheet.name})`
+                              : `Active Sheet (${effectiveExportYear})`}
+                          </span>
+                        </div>
+                        {exportYearMonthsList.length > 1 && targetSingleSheet ? (
+                          <div className="mt-1.5" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={targetSingleSheet.id}
+                              onChange={(e) => {
+                                setSelectedExportSheetId(e.target.value);
+                                setExportSheetTarget('active');
+                              }}
+                              aria-label={`Select sheet in ${effectiveExportYear}`}
+                              className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                            >
+                              {exportYearMonthsList.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {exportYearSheetsCount > 0
+                              ? `Only exports this single ${effectiveExportYear} budget sheet.`
+                              : `No sheets found for ${effectiveExportYear}.`}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Option: Selected Year Summary (All 7 Pages) */}
+                    <div
+                      onClick={() => {
+                        if (exportYearSheetsCount > 0) setExportSheetTarget('summary');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        exportYearSheetsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : exportSheetTarget === 'summary'
+                          ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          exportSheetTarget === 'summary'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {exportSheetTarget === 'summary' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <BarChart3 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>{effectiveExportYear} Summary (All 7 Pages)</span>
+                        </div>
+                        <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {exportYearSheetsCount > 0
+                            ? `Exports ${effectiveExportYear} summary: Snapshot, Cutoffs, Categories, Cash Flow, Savings, Waterfall & History.`
+                            : `No summary data found for ${effectiveExportYear}.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Option: All YEAR Sheets */}
+                    <div
+                      onClick={() => {
+                        if (exportYearSheetsCount > 0) setExportSheetTarget('year');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        exportYearSheetsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : exportSheetTarget === 'year'
+                          ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          exportSheetTarget === 'year'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {exportSheetTarget === 'year' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                          <span>
+                            All {effectiveExportYear} Sheets ({exportYearSheetsCount}{' '}
+                            {exportYearSheetsCount === 1 ? 'Sheet' : 'Sheets'})
+                          </span>
+                        </div>
+                        <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {exportYearSheetsCount > 0
+                            ? `Exports all monthly tabs for calendar year ${effectiveExportYear}.`
+                            : `No sheets recorded for ${effectiveExportYear}.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Option: Selected Year Change Log */}
+                    <div
+                      onClick={() => {
+                        if (exportYearLogsCount > 0) setExportSheetTarget('changelog');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        exportYearLogsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : exportSheetTarget === 'changelog'
+                          ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          exportSheetTarget === 'changelog'
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {exportSheetTarget === 'changelog' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <History className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>
+                            {effectiveExportYear} Change Log ({exportYearLogsCount}{' '}
+                            {exportYearLogsCount === 1 ? 'Entry' : 'Entries'})
+                          </span>
+                        </div>
+                        <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {exportYearLogsCount > 0
+                            ? `Exports the audit trail of ${effectiveExportYear} cell edits, formulas & actions.`
+                            : `No change log entries recorded for ${effectiveExportYear}.`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300 text-xs flex items-center gap-2.5">
+                  <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    Select a year above to see its Active Sheet, Summary, All Year Sheets, and Change Log export options — or export the Entire Workbook below.
+                  </span>
+                </div>
+              )}
+
+              {/* Standalone Full Multi-Year Option: Entire Workbook (Outside Year Selection) */}
+              <div className="pt-1 border-t border-slate-200/80 dark:border-slate-800">
                 <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
-                  1. Select Which Sheet(s) to Export:
+                  All-Years Archive:
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {/* Option: Whole Overall Summary (All 7 Pages) */}
+                <div
+                  onClick={() => {
+                    if (totalMonthsCount > 0) setExportSheetTarget('all');
+                  }}
+                  className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                    totalMonthsCount === 0
+                      ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                      : exportSheetTarget === 'all'
+                      ? 'border-purple-500 bg-purple-50/60 dark:bg-purple-950/35 ring-2 ring-purple-500/20 cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                  }`}
+                >
                   <div
-                    onClick={() => setExportSheetTarget('summary')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      exportSheetTarget === 'summary'
-                        ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      exportSheetTarget === 'summary' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {exportSheetTarget === 'summary' && <Check className="w-3 h-3" />}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <BarChart3 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Whole Overall Summary (All 7 Pages)</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Exports the full executive report: Snapshot, Cutoffs, Categories, Cash Flow, Savings, Waterfall & History.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Option: Current Active Sheet */}
-                  <div
-                    onClick={() => setExportSheetTarget('active')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      exportSheetTarget === 'active'
-                        ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      exportSheetTarget === 'active' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {exportSheetTarget === 'active' && <Check className="w-3 h-3" />}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Active Sheet ({currentMonthName})</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Only exports the currently viewed monthly budget table.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Option: All Sheets in Year */}
-                  <div
-                    onClick={() => setExportSheetTarget('year')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      exportSheetTarget === 'year'
-                        ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      exportSheetTarget === 'year' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {exportSheetTarget === 'year' && <Check className="w-3 h-3" />}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>All {currentYear} Sheets ({yearMonthsCount} Months)</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Exports all monthly tabs for calendar year {currentYear}.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Option: Entire Master Workbook */}
-                  <div
-                    onClick={() => setExportSheetTarget('all')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
+                    className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
                       exportSheetTarget === 'all'
-                        ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
+                        ? 'border-purple-600 bg-purple-600 text-white'
+                        : 'border-slate-300 dark:border-slate-600'
                     }`}
                   >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      exportSheetTarget === 'all' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {exportSheetTarget === 'all' && <Check className="w-3 h-3" />}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                        <span>Entire Workbook ({totalMonthsCount} Total Months)</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Exports complete multi-year archive with each month as a tab.
-                      </p>
-                    </div>
+                    {exportSheetTarget === 'all' && <Check className="w-3 h-3" />}
                   </div>
-
-                  {/* Option: Audit Change Log Sheet */}
-                  <div
-                    onClick={() => setExportSheetTarget('changelog')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      exportSheetTarget === 'changelog'
-                        ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      exportSheetTarget === 'changelog' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {exportSheetTarget === 'changelog' && <Check className="w-3 h-3" />}
+                  <div>
+                    <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                      <span>
+                        Entire Workbook ({totalMonthsCount} Total{' '}
+                        {totalMonthsCount === 1 ? 'Sheet' : 'Sheets'}
+                        {yearsWithData.length > 1 ? ` · ${yearsWithData.length} Years` : ''})
+                      </span>
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <History className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>Change Log Sheet (Audit Trail)</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Exports the detailed ledger of all cell edits, formulas & actions.
-                      </p>
-                    </div>
+                    <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Exports your complete multi-year archive with every sheet across all years as tabs.
+                    </p>
                   </div>
                 </div>
               </div>
 
-              {/* Step 2: Select Format (if not changelog) */}
-              {exportSheetTarget !== 'changelog' && (
+              {/* Format Selector (shown once an export target other than changelog is selected) */}
+              {exportSheetTarget !== null && exportSheetTarget !== 'changelog' && (
                 <div>
                   <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
-                    2. Select File Format:
+                    {hasMultipleYearsWithData && exportSheetTarget !== 'all'
+                      ? '3. Select File Format:'
+                      : '2. Select File Format:'}
                   </label>
                   <div className="grid grid-cols-3 gap-2.5">
                     <button
@@ -746,153 +1146,339 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
               <div className="pt-2">
                 <button
                   type="button"
-                  disabled={!isPortableLockSet}
+                  disabled={!isPortableLockSet || !exportSheetTarget}
                   onClick={handleExecuteExport}
                   title={
                     !isPortableLockSet
                       ? 'Set a Portable Password Lock in Settings first'
+                      : !exportSheetTarget
+                      ? 'Select a year or Entire Workbook first'
                       : undefined
                   }
                   className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500 text-white font-bold text-xs lg:text-sm shadow-md disabled:shadow-none transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                 >
                   <Download className="w-4 h-4" />
                   <span>
-                    {exportSheetTarget === 'changelog'
-                      ? 'Export Change Log Ledger (.csv)'
+                    {!exportSheetTarget
+                      ? 'Select a Year Option or Entire Workbook'
+                      : exportSheetTarget === 'changelog'
+                      ? `Export ${effectiveExportYear ?? ''} Change Log Ledger (.csv)`.replace(/\s+/g, ' ')
                       : exportSheetTarget === 'summary'
-                      ? `Download Whole Overall Summary (.${exportFormat.toUpperCase()})`
-                      : `Download ${exportSheetTarget === 'active' ? currentMonthName : exportSheetTarget === 'year' ? `${currentYear} Sheets` : 'Entire Workbook'} (.${exportFormat.toUpperCase()})`}
+                      ? `Download ${effectiveExportYear ?? ''} Summary (.${exportFormat.toUpperCase()})`.replace(/\s+/g, ' ')
+                      : exportSheetTarget === 'active'
+                      ? `Download ${targetSingleSheet?.name || 'Sheet'} (.${exportFormat.toUpperCase()})`
+                      : exportSheetTarget === 'year'
+                      ? `Download All ${effectiveExportYear ?? currentYear} Sheets (.${exportFormat.toUpperCase()})`
+                      : `Download Entire Workbook (.${exportFormat.toUpperCase()})`}
                   </span>
                 </button>
               </div>
             </div>
           )}
 
-          {/* TAB 2: PRINT / PDF (With Sheet Selection and Print / PDF Options) */}
+          {/* TAB 2: PRINT / PDF (Year-Aware Detection + Multi-Year Picker + Standalone Entire Workbook) */}
           {activeTab === 'print' && (
             <div className="space-y-5">
-              {/* Step 1: Select What Sheet to Print or PDF */}
-              <div>
+              {/* Step 1: Select Year (Shown when multiple years have Sheets, Summary, or Change Log data) */}
+              {hasMultipleYearsWithData && (
+                <div>
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
+                    1. Select Year to Print or Save as PDF (Years with Data):
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {yearsWithData.map((yr) => {
+                      const yrSheetCount = Object.keys(sheetsByYear[yr] || {}).length;
+                      const yrLogCount = (logsByYear[yr] || []).length;
+                      const isYrSelected = selectedPrintYear === yr && printSheetTarget !== 'all';
+
+                      return (
+                        <button
+                          key={yr}
+                          type="button"
+                          onClick={() => handleSelectPrintYear(yr)}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
+                            isYrSelected
+                              ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/50 ring-2 ring-blue-500/20'
+                              : selectedPrintYear === yr
+                              ? 'border-blue-400/70 bg-blue-50/30 dark:bg-blue-950/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 font-extrabold text-sm text-slate-900 dark:text-slate-100">
+                              <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                              <span>{yr}</span>
+                            </span>
+                            {yr === currentYear && (
+                              <span className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                                Current
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-tight">
+                            {yrSheetCount > 0
+                              ? `${yrSheetCount} sheet${yrSheetCount > 1 ? 's' : ''} · Summary`
+                              : 'No sheets'}
+                            {yrLogCount > 0 ? ` · ${yrLogCount} log${yrLogCount > 1 ? 's' : ''}` : ''}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Per-Year Print Options (Shown once a year is selected, or automatically when only 1 year has data) */}
+              {effectivePrintYear !== null ? (
+                <div>
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
+                    {hasMultipleYearsWithData
+                      ? `2. Select Which Sheet(s) to Print or Save as PDF for ${effectivePrintYear}:`
+                      : `1. Select Which Sheet(s) to Print or Save as PDF (${effectivePrintYear}):`}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {/* Option: Selected Year Summary (All 7 Pages) */}
+                    <div
+                      onClick={() => {
+                        if (printYearSheetsCount > 0) setPrintSheetTarget('summary');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        printYearSheetsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : printSheetTarget === 'summary'
+                          ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          printSheetTarget === 'summary'
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {printSheetTarget === 'summary' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <BarChart3 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>{effectivePrintYear} Summary (All 7 Pages)</span>
+                        </div>
+                        <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {printYearSheetsCount > 0
+                            ? `Prints ${effectivePrintYear} summary: Snapshot, Cutoffs, Categories, Cash Flow, Savings, Waterfall & History.`
+                            : `No summary data found for ${effectivePrintYear}.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Option: Active / Single Month Sheet */}
+                    <div
+                      onClick={() => {
+                        if (printYearSheetsCount > 0) setPrintSheetTarget('active');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        printYearSheetsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : printSheetTarget === 'active'
+                          ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          printSheetTarget === 'active'
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {printSheetTarget === 'active' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <span className="truncate">
+                            {targetPrintSingleSheet && currentMonth?.id === targetPrintSingleSheet.id
+                              ? `Active Sheet (${targetPrintSingleSheet.name})`
+                              : targetPrintSingleSheet
+                              ? `Single Sheet (${targetPrintSingleSheet.name})`
+                              : `Active Sheet (${effectivePrintYear})`}
+                          </span>
+                        </div>
+                        {printYearMonthsList.length > 1 && targetPrintSingleSheet ? (
+                          <div className="mt-1.5" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={targetPrintSingleSheet.id}
+                              onChange={(e) => {
+                                setSelectedPrintSheetId(e.target.value);
+                                setPrintSheetTarget('active');
+                              }}
+                              aria-label={`Select sheet to print in ${effectivePrintYear}`}
+                              className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                            >
+                              {printYearMonthsList.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {printYearSheetsCount > 0
+                              ? `Prints this single ${effectivePrintYear} monthly table with payments, cutoffs, and balances.`
+                              : `No sheets found for ${effectivePrintYear}.`}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Option: All Sheets in Selected Year */}
+                    <div
+                      onClick={() => {
+                        if (printYearSheetsCount > 0) setPrintSheetTarget('year');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        printYearSheetsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : printSheetTarget === 'year'
+                          ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          printSheetTarget === 'year'
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {printSheetTarget === 'year' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                          <span>
+                            All {effectivePrintYear} Sheets ({printYearSheetsCount}{' '}
+                            {printYearSheetsCount === 1 ? 'Sheet' : 'Sheets'})
+                          </span>
+                        </div>
+                        <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {printYearSheetsCount > 0
+                            ? `Comprehensive year printout covering all months in ${effectivePrintYear}.`
+                            : `No sheets recorded for ${effectivePrintYear}.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Option: Selected Year Change Log Sheet */}
+                    <div
+                      onClick={() => {
+                        if (printYearLogsCount > 0) setPrintSheetTarget('changelog');
+                      }}
+                      className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                        printYearLogsCount === 0
+                          ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                          : printSheetTarget === 'changelog'
+                          ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20 cursor-pointer'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                          printSheetTarget === 'changelog'
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : 'border-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {printSheetTarget === 'changelog' && <Check className="w-3 h-3" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                          <History className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>
+                            {effectivePrintYear} Change Log ({printYearLogsCount}{' '}
+                            {printYearLogsCount === 1 ? 'Entry' : 'Entries'})
+                          </span>
+                        </div>
+                        <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {printYearLogsCount > 0
+                            ? `Audit report of ${effectivePrintYear} cell revisions and structural changes.`
+                            : `No change log entries recorded for ${effectivePrintYear}.`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300 text-xs flex items-center gap-2.5">
+                  <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>
+                    Select a year above to see its Summary, Active Sheet, All Year Sheets, and Change Log print options — or print the Entire Workbook below.
+                  </span>
+                </div>
+              )}
+
+              {/* Standalone Full Multi-Year Option: Entire Workbook (Outside Year Selection) */}
+              <div className="pt-1 border-t border-slate-200/80 dark:border-slate-800">
                 <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
-                  1. Select Which Sheet(s) to Print or Save as PDF:
+                  All-Years Archive:
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {/* Option: Whole Overall Summary (All 7 Pages) */}
+                <div
+                  onClick={() => {
+                    if (totalMonthsCount > 0) setPrintSheetTarget('all');
+                  }}
+                  className={`p-3 rounded-xl border transition-all flex items-start gap-3 ${
+                    totalMonthsCount === 0
+                      ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                      : printSheetTarget === 'all'
+                      ? 'border-purple-500 bg-purple-50/60 dark:bg-purple-950/35 ring-2 ring-purple-500/20 cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60 cursor-pointer'
+                  }`}
+                >
                   <div
-                    onClick={() => setPrintSheetTarget('summary')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      printSheetTarget === 'summary'
-                        ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
+                    className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
+                      printSheetTarget === 'all'
+                        ? 'border-purple-600 bg-purple-600 text-white'
+                        : 'border-slate-300 dark:border-slate-600'
                     }`}
                   >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      printSheetTarget === 'summary' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {printSheetTarget === 'summary' && <Check className="w-3 h-3" />}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <BarChart3 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Whole Overall Summary (All 7 Pages)</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Prints complete 7-page report: Snapshot, Cutoffs, Categories, Cash Flow, Savings, Waterfall & History.
-                      </p>
-                    </div>
+                    {printSheetTarget === 'all' && <Check className="w-3 h-3" />}
                   </div>
-
-                  {/* Option: Active Month Sheet */}
-                  <div
-                    onClick={() => setPrintSheetTarget('active')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      printSheetTarget === 'active'
-                        ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      printSheetTarget === 'active' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {printSheetTarget === 'active' && <Check className="w-3 h-3" />}
+                  <div>
+                    <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                      <span>
+                        Entire Workbook ({totalMonthsCount} Total{' '}
+                        {totalMonthsCount === 1 ? 'Sheet' : 'Sheets'}
+                        {yearsWithData.length > 1 ? ` · ${yearsWithData.length} Years` : ''})
+                      </span>
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>Active Sheet ({currentMonthName})</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Prints the active monthly table with payments, cutoffs, and balances.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Option: All Sheets in Current Year */}
-                  <div
-                    onClick={() => setPrintSheetTarget('year')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      printSheetTarget === 'year'
-                        ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      printSheetTarget === 'year' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {printSheetTarget === 'year' && <Check className="w-3 h-3" />}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                        <span>All {currentYear} Sheets ({yearMonthsCount} Months)</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Comprehensive year printout covering all months in {currentYear}.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Option: Audit Change Log Sheet */}
-                  <div
-                    onClick={() => setPrintSheetTarget('changelog')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
-                      printSheetTarget === 'changelog'
-                        ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/20'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className={`w-4 h-4 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                      printSheetTarget === 'changelog' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-600'
-                    }`}>
-                      {printSheetTarget === 'changelog' && <Check className="w-3 h-3" />}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs lg:text-sm flex items-center gap-1.5">
-                        <History className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>Change Log Ledger Sheet</span>
-                      </div>
-                      <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Full audit report of all cell revisions and structural changes.
-                      </p>
-                    </div>
+                    <p className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Prints or saves a multi-page PDF covering every sheet across all years.
+                    </p>
                   </div>
                 </div>
               </div>
 
-              {/* Step 2: Output Options (Print vs PDF) */}
+              {/* Step 2 / Step 3: Output Options (Print vs PDF) */}
               <div>
                 <label className="block text-slate-800 dark:text-slate-200 font-bold mb-2">
-                  2. Choose Print Output Mode:
+                  {hasMultipleYearsWithData && printSheetTarget !== 'all'
+                    ? '3. Choose Print Output Mode:'
+                    : '2. Choose Print Output Mode:'}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Option A: Direct Physical Print */}
                   <button
                     type="button"
-                    disabled={!isPortableLockSet}
+                    disabled={!isPortableLockSet || !printSheetTarget}
                     onClick={() => handleExecutePrint(false)}
                     title={
                       !isPortableLockSet
                         ? 'Set a Portable Password Lock in Settings first'
+                        : !printSheetTarget
+                        ? 'Select a year option or Entire Workbook first'
                         : undefined
                     }
                     className="p-3.5 rounded-xl border border-blue-300 dark:border-blue-700 bg-blue-50/50 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-950/70 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:border-slate-200 dark:disabled:border-slate-700 disabled:text-slate-400 dark:disabled:text-slate-500 disabled:opacity-60 disabled:grayscale text-blue-900 dark:text-blue-200 transition-all flex items-center gap-3 text-left cursor-pointer disabled:cursor-not-allowed group shadow-xs disabled:shadow-none"
@@ -914,11 +1500,13 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   {/* Option B: Save as PDF */}
                   <button
                     type="button"
-                    disabled={!isPortableLockSet}
+                    disabled={!isPortableLockSet || !printSheetTarget}
                     onClick={() => handleExecutePrint(true)}
                     title={
                       !isPortableLockSet
                         ? 'Set a Portable Password Lock in Settings first'
+                        : !printSheetTarget
+                        ? 'Select a year option or Entire Workbook first'
                         : undefined
                     }
                     className="p-3.5 rounded-xl border border-rose-300 dark:border-rose-700 bg-rose-50/50 dark:bg-rose-950/40 hover:bg-rose-100/70 dark:hover:bg-rose-950/70 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:border-slate-200 dark:disabled:border-slate-700 disabled:text-slate-400 dark:disabled:text-slate-500 disabled:opacity-60 disabled:grayscale text-rose-950 dark:text-rose-200 transition-all flex items-center gap-3 text-left cursor-pointer disabled:cursor-not-allowed group shadow-xs disabled:shadow-none"

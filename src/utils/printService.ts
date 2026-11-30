@@ -3,17 +3,20 @@ import autoTable from 'jspdf-autotable';
 import { MonthData } from '../types/budget';
 import { INITIAL_ROW_ORDER } from './storage';
 import { getChangeLogs } from './changeLogService';
+import { ChangeLogEntry } from '../types/changelog';
 import { computeOverallWorkbookData, groupSheetsByCalendarMonth } from './monthGrouping';
 import { getEffectiveColumnOrderForMonth, isMonthlyKinsenasMerged } from './cellMerge';
 import { formatCurrency, getActiveCurrencyConfig } from './currency';
 
-export type PrintTargetSheet = 'active' | 'summary' | 'year' | 'changelog';
+export type PrintTargetSheet = 'active' | 'summary' | 'year' | 'all' | 'changelog';
 
 export interface PrintContextData {
   months: Record<string, MonthData>;
   yearMonths: Record<string, MonthData>;
   currentMonth?: MonthData;
   currentYear: number;
+  yearLabel?: number;
+  changeLogs?: ChangeLogEntry[];
 }
 
 function formatAsciiPHP(val: number): string {
@@ -111,9 +114,11 @@ export function downloadBudgetPdf(
   };
 
   if (targetSheet === 'changelog') {
-    const logs = getChangeLogs();
+    const logs = ctx.changeLogs ?? getChangeLogs();
+    const yearPrefix = ctx.yearLabel ? `${ctx.yearLabel} ` : '';
+    const fileYearPrefix = ctx.yearLabel ? `${ctx.yearLabel}-` : '';
     drawHeader(
-      'PesoBudget — Audit Change Log Ledger',
+      `PesoBudget — ${yearPrefix}Audit Change Log Ledger`,
       `Generated: ${generatedDate} · Total Revisions: ${logs.length}`
     );
 
@@ -137,21 +142,25 @@ export function downloadBudgetPdf(
       margin: { left: 36, right: 36 },
     });
 
-    const filename = `PesoBudget-ChangeLog-${new Date().toISOString().slice(0, 10)}.pdf`;
+    const filename = `PesoBudget-${fileYearPrefix}ChangeLog-${new Date().toISOString().slice(0, 10)}.pdf`;
     doc.save(filename);
     return {
       filename,
-      detail: `Saved ${logs.length} audit log entry(ies) as PDF.`,
+      detail: `Saved ${logs.length} ${yearPrefix}audit log entry(ies) as PDF.`,
     };
   }
 
   if (targetSheet === 'summary') {
-    const combined = computeOverallWorkbookData(ctx.months, ctx.currentMonth);
-    const grouped = Object.values(groupSheetsByCalendarMonth(ctx.months, ctx.currentMonth));
+    const summarySource = ctx.yearLabel ? ctx.yearMonths : ctx.months;
+    const summaryFallback = ctx.currentMonth;
+    const combined = computeOverallWorkbookData(summarySource, summaryFallback);
+    const grouped = Object.values(groupSheetsByCalendarMonth(summarySource, summaryFallback));
     const rl = combined.rowLabels;
+    const yearPrefix = ctx.yearLabel ? `${ctx.yearLabel} ` : '';
+    const fileYearPrefix = ctx.yearLabel ? `${ctx.yearLabel}-` : '';
 
     drawHeader(
-      'PesoBudget — Overall Financial Summary Report',
+      `PesoBudget — ${yearPrefix}Overall Financial Summary Report`,
       `Generated: ${generatedDate} · Combined Sheets: ${combined.sheetCount}`
     );
 
@@ -178,7 +187,7 @@ export function downloadBudgetPdf(
     if (grouped.length > 0) {
       doc.addPage('a4', 'landscape');
       drawHeader(
-        'PesoBudget — Monthly Progression & Category Summary',
+        `PesoBudget — ${yearPrefix}Monthly Progression & Category Summary`,
         `Generated: ${generatedDate} · Calendar Months: ${grouped.length}`
       );
 
@@ -200,25 +209,27 @@ export function downloadBudgetPdf(
       });
     }
 
-    const filename = `PesoBudget-Overall-Summary-${new Date().toISOString().slice(0, 10)}.pdf`;
+    const filename = `PesoBudget-${fileYearPrefix}Overall-Summary-${new Date().toISOString().slice(0, 10)}.pdf`;
     doc.save(filename);
     return {
       filename,
-      detail: `Saved overall executive summary (${grouped.length} calendar month(s)) as PDF.`,
+      detail: `Saved ${yearPrefix}overall executive summary (${grouped.length} calendar month(s)) as PDF.`,
     };
   }
 
-  // 'active' or 'year'
+  // 'active', 'year', or 'all' (Entire Workbook)
   const sheetsToExport =
     targetSheet === 'active' && ctx.currentMonth
       ? [ctx.currentMonth]
+      : targetSheet === 'all'
+      ? getSortedSheets(ctx.months)
       : getSortedSheets(ctx.yearMonths);
 
   if (sheetsToExport.length === 0) {
     drawHeader('PesoBudget — Empty Selection', `Generated: ${generatedDate}`);
     doc.setFontSize(11);
     doc.text('No sheets found to export.', 36, 90);
-    const filename = `PesoBudget-Report-${ctx.currentYear}.pdf`;
+    const filename = `PesoBudget-Report-${ctx.yearLabel ?? ctx.currentYear}.pdf`;
     doc.save(filename);
     return { filename, detail: 'Exported empty PDF report.' };
   }
@@ -270,7 +281,9 @@ export function downloadBudgetPdf(
   const slug =
     targetSheet === 'active' && ctx.currentMonth
       ? ctx.currentMonth.name.replace(/[^a-zA-Z0-9]+/g, '-')
-      : `${ctx.currentYear}-Sheets`;
+      : targetSheet === 'all'
+      ? 'Entire-Workbook'
+      : `${ctx.yearLabel ?? ctx.currentYear}-Sheets`;
   const filename = `PesoBudget-${slug}.pdf`;
   doc.save(filename);
   return {
@@ -288,8 +301,9 @@ function buildPrintableHtmlDocument(
   let docTitle = 'PesoBudget Report';
 
   if (targetSheet === 'changelog') {
-    docTitle = 'PesoBudget - Change Log Ledger';
-    const logs = getChangeLogs();
+    const yearPrefix = ctx.yearLabel ? `${ctx.yearLabel} ` : '';
+    docTitle = `PesoBudget - ${yearPrefix}Change Log Ledger`;
+    const logs = ctx.changeLogs ?? getChangeLogs();
     const rowsHtml =
       logs.length > 0
         ? logs
@@ -311,7 +325,7 @@ function buildPrintableHtmlDocument(
       <div class="sheet-block">
         <div class="header-bar">
           <div>
-            <h1>PesoBudget — Change Log Ledger</h1>
+            <h1>PesoBudget — ${escapeHtml(yearPrefix)}Change Log Ledger</h1>
             <p class="sub">Generated: ${escapeHtml(generated)} · ${logs.length} revisions</p>
           </div>
         </div>
@@ -331,16 +345,18 @@ function buildPrintableHtmlDocument(
       </div>
     `;
   } else if (targetSheet === 'summary') {
-    docTitle = 'PesoBudget - Overall Financial Summary';
-    const combined = computeOverallWorkbookData(ctx.months, ctx.currentMonth);
-    const grouped = Object.values(groupSheetsByCalendarMonth(ctx.months, ctx.currentMonth));
+    const yearPrefix = ctx.yearLabel ? `${ctx.yearLabel} ` : '';
+    const summarySource = ctx.yearLabel ? ctx.yearMonths : ctx.months;
+    docTitle = `PesoBudget - ${yearPrefix}Overall Financial Summary`;
+    const combined = computeOverallWorkbookData(summarySource, ctx.currentMonth);
+    const grouped = Object.values(groupSheetsByCalendarMonth(summarySource, ctx.currentMonth));
     const rl = combined.rowLabels;
 
     bodySections = `
       <div class="sheet-block">
         <div class="header-bar">
           <div>
-            <h1>PesoBudget — Overall Financial Summary</h1>
+            <h1>PesoBudget — ${escapeHtml(yearPrefix)}Overall Financial Summary</h1>
             <p class="sub">Generated: ${escapeHtml(generated)} · Combined Sheets: ${combined.sheetCount}</p>
           </div>
         </div>
@@ -370,7 +386,7 @@ function buildPrintableHtmlDocument(
           ? `<div class="sheet-block page-break">
               <div class="header-bar">
                 <div>
-                  <h1>Monthly Historical Progression</h1>
+                  <h1>${escapeHtml(yearPrefix)}Monthly Historical Progression</h1>
                   <p class="sub">Generated: ${escapeHtml(generated)} · ${grouped.length} Calendar Month(s)</p>
                 </div>
               </div>
@@ -409,12 +425,16 @@ function buildPrintableHtmlDocument(
     const sheets =
       targetSheet === 'active' && ctx.currentMonth
         ? [ctx.currentMonth]
+        : targetSheet === 'all'
+        ? getSortedSheets(ctx.months)
         : getSortedSheets(ctx.yearMonths);
 
     docTitle =
       targetSheet === 'active' && ctx.currentMonth
         ? `PesoBudget - ${ctx.currentMonth.name}`
-        : `PesoBudget - ${ctx.currentYear} Sheets`;
+        : targetSheet === 'all'
+        ? 'PesoBudget - Entire Workbook'
+        : `PesoBudget - ${ctx.yearLabel ?? ctx.currentYear} Sheets`;
 
     bodySections = sheets
       .map((sheet, idx) => {

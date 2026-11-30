@@ -176,7 +176,10 @@ export function exportMonthToExcel(month: MonthData): void {
 /**
  * Builds an XLSX Worksheet containing the complete 7-section financial summary report
  */
-export function buildWorksheetForSummary(months: Record<string, MonthData>): XLSX.WorkSheet {
+export function buildWorksheetForSummary(
+  months: Record<string, MonthData>,
+  yearLabel?: number
+): XLSX.WorkSheet {
   const combined = computeOverallWorkbookData(months);
   const grouped = groupSheetsByCalendarMonth(months);
   const historical = Object.values(grouped);
@@ -187,8 +190,24 @@ export function buildWorksheetForSummary(months: Record<string, MonthData>): XLS
   const currencyCode = getActiveCurrencyConfig().code;
 
   // Title
-  wsData.push(['PESOBUDGET - OVERALL FINANCIAL SUMMARY & ANALYTICS REPORT', '', '', '', '']);
-  wsData.push([`Aggregated across ${combined.sheetCount} sheets in workbook`, '', '', '', '']);
+  wsData.push([
+    yearLabel
+      ? `PESOBUDGET - ${yearLabel} FINANCIAL SUMMARY & ANALYTICS REPORT`
+      : 'PESOBUDGET - OVERALL FINANCIAL SUMMARY & ANALYTICS REPORT',
+    '',
+    '',
+    '',
+    '',
+  ]);
+  wsData.push([
+    yearLabel
+      ? `Aggregated across ${combined.sheetCount} sheets for ${yearLabel}`
+      : `Aggregated across ${combined.sheetCount} sheets in workbook`,
+    '',
+    '',
+    '',
+    '',
+  ]);
   wsData.push([]);
 
   // Section 1: Financial Snapshot KPI Metrics
@@ -277,33 +296,48 @@ export function buildWorksheetForSummary(months: Record<string, MonthData>): XLS
 /**
  * Exports complete 7-section Overall Summary as an Excel (.xlsx) file
  */
-export function exportSummaryToExcel(months: Record<string, MonthData>): void {
+export function exportSummaryToExcel(months: Record<string, MonthData>, yearLabel?: number): void {
   const wb = XLSX.utils.book_new();
-  const ws = buildWorksheetForSummary(months);
+  const ws = buildWorksheetForSummary(months, yearLabel);
   XLSX.utils.book_append_sheet(wb, ws, 'Overall Summary');
 
-  const filename = `Salary_Monitoring_Complete_Summary.xlsx`;
+  const filename = yearLabel
+    ? `Salary_Monitoring_Summary_${yearLabel}.xlsx`
+    : `Salary_Monitoring_Complete_Summary.xlsx`;
   XLSX.writeFile(wb, filename);
 }
 
 /**
- * Exports ALL months (January to Present) as a multi-sheet native Excel (.xlsx) workbook,
+ * Exports ALL months (or all months in a selected year) as a multi-sheet native Excel (.xlsx) workbook,
  * with Overall Summary included as the premier first worksheet!
  */
-export function exportAllMonthsToExcel(months: Record<string, MonthData>): void {
+export function exportAllMonthsToExcel(months: Record<string, MonthData>, yearLabel?: number): void {
   const wb = XLSX.utils.book_new();
 
   // Prepend Overall Summary as the first sheet
-  const summaryWs = buildWorksheetForSummary(months);
+  const summaryWs = buildWorksheetForSummary(months, yearLabel);
   XLSX.utils.book_append_sheet(wb, summaryWs, 'Overall Summary');
 
+  const usedNames = new Set<string>(['overall summary']);
   for (const month of Object.values(months)) {
     const ws = buildWorksheetForMonth(month);
-    const sheetName = month.name.slice(0, 31).replace(/[\\/?*[\]]/g, '_');
-    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    const sanitized = month.name.replace(/[\\/?*[\]]/g, '_').trim() || 'Sheet';
+    const yearSuffix = month.year && !sanitized.includes(String(month.year)) ? ` ${month.year}` : '';
+    let candidate = `${sanitized}${yearSuffix}`.slice(0, 31);
+    if (usedNames.has(candidate.toLowerCase())) {
+      let counter = 2;
+      while (usedNames.has(`${candidate.slice(0, 27)}_${counter}`.toLowerCase())) {
+        counter += 1;
+      }
+      candidate = `${candidate.slice(0, 27)}_${counter}`;
+    }
+    usedNames.add(candidate.toLowerCase());
+    XLSX.utils.book_append_sheet(wb, ws, candidate);
   }
 
-  const filename = `Salary_Monitoring_All_Months_With_Summary.xlsx`;
+  const filename = yearLabel
+    ? `Salary_Monitoring_${yearLabel}_Sheets_With_Summary.xlsx`
+    : `Salary_Monitoring_All_Months_With_Summary.xlsx`;
   XLSX.writeFile(wb, filename);
 }
 
