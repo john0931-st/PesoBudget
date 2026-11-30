@@ -52,12 +52,6 @@ import {
   verifyPortableLockPassword,
   type PortableLockMetadata,
 } from '../utils/portableCrypto';
-import {
-  clearPortableBiometricForLock,
-  enrollPortableBiometric,
-  getStoredPortableBiometric,
-  type PortableBiometricRecord,
-} from '../utils/portableBiometrics';
 import { downloadUserManualPdf, getCurrentManualVersion } from '../utils/manualPdfService';
 import { PasswordConfirmModal } from './PasswordConfirmModal';
 import { ActionMessageModal, type ActionMessageVariant } from './ActionMessageModal';
@@ -89,7 +83,6 @@ import {
   BookOpen,
   MailCheck,
   Compass,
-  Fingerprint,
 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -154,13 +147,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [storedLockMeta, setStoredLockMeta] = useState<PortableLockMetadata | null>(
     () => getStoredPortableLock()
   );
-  const [biometricRecord, setBiometricRecord] = useState<PortableBiometricRecord | null>(() => {
-    const initialLock =
-      (typeof window !== 'undefined' ? window.__PESOBUDGET_PORTABLE_LOCK__ : undefined) ||
-      getStoredPortableLock();
-    return initialLock ? getStoredPortableBiometric(initialLock.lockId) : null;
-  });
-  const [isBiometricBusy, setIsBiometricBusy] = useState(false);
   const [lockPasswordInput, setLockPasswordInput] = useState('');
   const [lockPasswordConfirm, setLockPasswordConfirm] = useState('');
   const [lockHintInput, setLockHintInput] = useState(
@@ -222,14 +208,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       active = false;
     };
   }, [isOpen, firebaseUid, isOnline, securityProfile.isAuthenticated]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const embeddedLock =
-      typeof window !== 'undefined' ? window.__PESOBUDGET_PORTABLE_LOCK__ : undefined;
-    const activeLock = embeddedLock || storedLockMeta || getStoredPortableLock();
-    setBiometricRecord(activeLock ? getStoredPortableBiometric(activeLock.lockId) : null);
-  }, [isOpen, storedLockMeta]);
 
   if (!isOpen) return null;
 
@@ -807,9 +785,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       return;
     }
 
-    const hadPreviousBiometric = Boolean(biometricRecord);
-    clearPortableBiometricForLock();
-    setBiometricRecord(null);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('pesobudget_portable_biometrics_v1');
+      } catch {
+        // ignore
+      }
+    }
 
     const meta = createPortableLockMetadata(lockPasswordInput, lockHintInput);
     saveStoredPortableLock(meta);
@@ -839,104 +821,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     setFeedback({
       type: 'success',
-      text: hadPreviousBiometric
-        ? 'New password lock saved! Previous optional fingerprint link was cleared—tap "Add Fingerprint" if you want to re-link it.'
-        : 'Portable Password Lock saved! Protected actions are now unlocked (Biometrics Fingerprint is optional).',
+      text: 'Portable Password Lock saved! Protected actions are now unlocked.',
     });
   };
 
-  const executeEnrollFingerprint = async (
-    activeLock: PortableLockMetadata,
-    verifiedPassword: string
-  ) => {
-    setIsBiometricBusy(true);
-    try {
-      const enrolled = await enrollPortableBiometric(activeLock, verifiedPassword);
-      setBiometricRecord(enrolled);
-      const msg =
-        'Fingerprint Biometrics enabled! You can now unlock PesoBudget and confirm protected actions using your fingerprint.';
-      setFeedback({ type: 'success', text: msg });
-      onEmitToast?.({
-        type: 'success',
-        title: 'Fingerprint Enabled',
-        message: 'Fingerprint unlock linked to your Portable Password Lock.',
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not enable fingerprint biometrics.';
-      setFeedback({ type: 'info', text: msg });
-      setActionPopup({
-        variant: 'info',
-        title: 'Fingerprint Setup Notice',
-        message: msg,
-      });
-    } finally {
-      setIsBiometricBusy(false);
-    }
-  };
-
-  const handleAddFingerprint = () => {
-    const activeLock = getActiveLockMeta();
-    if (!activeLock) {
-      setActionPopup({
-        variant: 'blocked',
-        title: 'Password Required First',
-        message: 'Fingerprint Biometrics can only be added when a Portable Password is set.',
-        detail: 'Click "Set Password" above to create your lock password first.',
-      });
-      return;
-    }
-
-    const sessionPw = getActivePortablePassword();
-    if (sessionPw && verifyPortableLockPassword(activeLock, sessionPw)) {
-      void executeEnrollFingerprint(activeLock, sessionPw);
-      return;
-    }
-
-    requireLockPassword(
-      'Add Fingerprint Biometrics',
-      'Confirm your Portable Lock password first before registering your fingerprint.',
-      (verifiedPassword) => {
-        void executeEnrollFingerprint(activeLock, verifiedPassword);
-      }
-    );
-  };
-
-  const handleRemoveFingerprint = () => {
-    const activeLock = getActiveLockMeta();
-    if (!activeLock) return;
-
-    const removeNow = () => {
-      clearPortableBiometricForLock(activeLock.lockId);
-      setBiometricRecord(null);
-      setFeedback({
-        type: 'info',
-        text: 'Fingerprint biometrics removed. Your Portable Password Lock remains active.',
-      });
-      onEmitToast?.({
-        type: 'info',
-        title: 'Fingerprint Removed',
-        message: 'Fingerprint unlock was unlinked from this device.',
-      });
-    };
-
-    const sessionPw = getActivePortablePassword();
-    if (sessionPw && verifyPortableLockPassword(activeLock, sessionPw)) {
-      removeNow();
-      return;
-    }
-
-    requireLockPassword(
-      'Remove Fingerprint Biometrics',
-      'Enter your Portable Lock password to unlink fingerprint biometrics.',
-      () => {
-        removeNow();
-      }
-    );
-  };
-
   const executeRemovePortablePassword = async () => {
-    clearPortableBiometricForLock();
-    setBiometricRecord(null);
     saveStoredPortableLock(null);
     setStoredLockMeta(null);
     setLockPasswordInput('');
@@ -2072,88 +1961,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     )
                   )}
-
-                  {/* Optional Fingerprint Biometrics (Not mandatory; strictly gated on having an active Portable Password Lock) */}
-                  {(() => {
-                    const hasBiometric = Boolean(
-                      isLockEnabled &&
-                        activeLock &&
-                        biometricRecord &&
-                        biometricRecord.lockId === activeLock.lockId
-                    );
-                    return (
-                      <div className="rounded-md border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex items-start gap-2 min-w-0">
-                          <Fingerprint
-                            className={`w-4 h-4 shrink-0 mt-0.5 ${
-                              !isLockEnabled
-                                ? 'text-slate-400 dark:text-slate-500'
-                                : hasBiometric
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-slate-600 dark:text-slate-300'
-                            }`}
-                          />
-                          <div className="min-w-0">
-                            <div className="text-[11px] lg:text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
-                              <span>Biometrics Fingerprint</span>
-                              <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-semibold">
-                                Optional
-                              </span>
-                              {!isLockEnabled ? (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800 text-[10px] font-semibold">
-                                  Set Password First
-                                </span>
-                              ) : hasBiometric ? (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 text-[10px] font-semibold">
-                                  Active
-                                </span>
-                              ) : (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-semibold">
-                                  Off
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[10.5px] text-slate-600 dark:text-slate-400 leading-snug">
-                              {!isLockEnabled
-                                ? 'Optional quick unlock — requires setting a Portable Password Lock above first.'
-                                : hasBiometric
-                                  ? 'Unlock the app & protected operations with device fingerprint / Touch ID / Windows Hello.'
-                                  : 'Optional: link your device fingerprint to unlock this password-protected workbook quickly.'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {hasBiometric ? (
-                            <button
-                              type="button"
-                              disabled={isBiometricBusy}
-                              onClick={handleRemoveFingerprint}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold text-[11px] lg:text-xs rounded cursor-pointer disabled:opacity-50"
-                            >
-                              <Fingerprint className="w-3 h-3" />
-                              <span>Remove Fingerprint</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={!isLockEnabled || isBiometricBusy}
-                              onClick={handleAddFingerprint}
-                              title={
-                                isLockEnabled
-                                  ? 'Optional: register device fingerprint for Portable Password Lock'
-                                  : 'Set a Portable Password above first to enable Fingerprint Biometrics'
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500 text-white font-semibold text-[11px] lg:text-xs rounded cursor-pointer disabled:cursor-not-allowed transition-colors"
-                            >
-                              <Fingerprint className="w-3 h-3" />
-                              <span>{isBiometricBusy ? 'Scanning...' : 'Add Fingerprint'}</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })()}
                 </div>
               );
             })()}

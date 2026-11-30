@@ -60,6 +60,9 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const monthTabRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const summaryTabRef = useRef<HTMLDivElement>(null);
+  const changeLogTabRef = useRef<HTMLDivElement>(null);
 
   // Active popup target month ID
   const [menuTargetMonthId, setMenuTargetMonthId] = useState<string | null>(null);
@@ -104,6 +107,39 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
       });
     }
   };
+
+  // Ensure whichever tab is currently active (e.g., Summary, Change Log, or a month tab)
+  // stays inside the visible tab bar without resetting scroll back to the first sheet.
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+
+    const targetEl = isSummaryActive
+      ? summaryTabRef.current
+      : isChangeLogActive
+        ? changeLogTabRef.current
+        : isTableActive && activeMonthId
+          ? monthTabRefs.current[activeMonthId] || null
+          : null;
+
+    if (!targetEl) return;
+
+    const cRect = container.getBoundingClientRect();
+    const eRect = targetEl.getBoundingClientRect();
+    const padding = 8;
+
+    if (eRect.left < cRect.left + padding) {
+      container.scrollTo({
+        left: Math.max(0, container.scrollLeft + (eRect.left - cRect.left) - padding),
+        behavior: 'smooth',
+      });
+    } else if (eRect.right > cRect.right - padding) {
+      container.scrollTo({
+        left: container.scrollLeft + (eRect.right - cRect.right) + padding,
+        behavior: 'smooth',
+      });
+    }
+  }, [activeMonthId, isSummaryActive, isChangeLogActive, isTableActive]);
 
   const monthList = Object.values(months);
   const targetMonth = menuTargetMonthId ? months[menuTargetMonthId] : null;
@@ -334,6 +370,13 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
               return (
                 <div
                   key={m.id}
+                  ref={(el) => {
+                    if (el) {
+                      monthTabRefs.current[m.id] = el;
+                    } else {
+                      delete monthTabRefs.current[m.id];
+                    }
+                  }}
                   onClick={() => {
                     onSelectMonth(m.id);
                     if (menuTargetMonthId && menuTargetMonthId !== m.id) {
@@ -379,6 +422,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
 
             {/* Dedicated Summary Sheet Tab */}
             <div
+              ref={summaryTabRef}
               onClick={() => {
                 if (onOpenSummarySheet) onOpenSummarySheet();
               }}
@@ -395,6 +439,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
 
             {/* Dedicated Change Log Sheet Tab */}
             <div
+              ref={changeLogTabRef}
               onClick={() => {
                 if (onOpenChangeLog) onOpenChangeLog();
               }}

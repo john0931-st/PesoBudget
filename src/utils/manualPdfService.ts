@@ -1178,10 +1178,10 @@ export function downloadUserManualPdf(): {
         'Guides new users with an interactive 5-step onboarding tour and equips authorized developer administrators with user approval and block controls.',
     },
     {
-      feature: 'Portable HTML ZIP & Optional Fingerprint',
+      feature: 'Portable HTML ZIP & Password Lock',
       location: 'Settings -> Portable Password Lock',
       explanation:
-        'Requires Google Sign-In plus a 6-digit Gmail verification code to set a Portable Password Lock (enabling protected exports, imports, prints, and restores), with optional hardware Fingerprint unlock.',
+        'Requires Google Sign-In plus a 6-digit Gmail verification code to set a Portable Password Lock (enabling protected exports, imports, prints, and restores).',
     },
     {
       feature: 'Local data/ Folder Sync',
@@ -1323,7 +1323,7 @@ export function downloadUserManualPdf(): {
     '- Rename any payment or savings row inline under PAYMENTS and PesoBudget updates that label across Summary, Charts, and Reports automatically.',
     '- When working offline on the public link, edits stay safely queued locally; upon reconnection, choose Upload & Sync Now so your offline edits replace older cloud data.',
     '- Signing in with Google automatically emails a 6-digit verification code via your granted Gmail send permission (or uses a verified OAuth confirmation fallback); sync alerts appear cleanly at the top of the screen.',
-    '- Sign in with Google and verify the 6-digit Gmail code to set a Portable Password Lock before using Import, Export, Print, Folder Sync, Restore, or optional Biometrics Fingerprint.',
+    '- Sign in with Google and verify the 6-digit Gmail code to set a Portable Password Lock before using Import, Export, Print, Folder Sync, or Restore.',
     '- When new updates are published on the public web link, read the automatic changelog popup and click OK to confirm or refresh cleanly.',
   ];
 

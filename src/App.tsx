@@ -3286,11 +3286,11 @@ export default function App() {
       </div>
 
       {/* Main Body Content Viewport (Maximizes available screen space, shows internal scrollbars when needed) */}
-      <main className="flex-1 min-h-0 overflow-hidden w-full mx-auto px-1.5 sm:px-3 md:px-4 py-1.5 sm:py-2 flex flex-col">
-        {/* Tab 1: Interactive Spreadsheet Table */}
-        {activeTab === 'sheet' && (
-          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden space-y-1.5">
-            {hasDataForSelectedYear && currentMonth ? (
+      <main className="flex-1 min-h-0 overflow-hidden w-full mx-auto px-1.5 sm:px-3 md:px-4 py-1.5 sm:py-2 flex flex-col gap-1.5">
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {/* Tab 1: Interactive Spreadsheet Table */}
+          {activeTab === 'sheet' && (
+            hasDataForSelectedYear && currentMonth ? (
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                 <BudgetTable
                   monthData={currentMonth}
@@ -3380,31 +3380,11 @@ export default function App() {
                   <span>Create First Sheet for {selectedYear}</span>
                 </button>
               </div>
-            )}
+            )
+          )}
 
-            {/* Excel-style Bottom Sheet Tabs dock */}
-            <div className="shrink-0 no-print">
-              <MonthSheetTabs
-                months={displayedMonthsForTabs}
-                activeMonthId={hasDataForSelectedYear ? activeMonthId : ''}
-                onSelectMonth={handleSelectMonth}
-                onAddNewMonth={() => setIsNewMonthModalOpen(true)}
-                onRenameMonth={handleRenameMonth}
-                onDuplicateMonth={handleDuplicateMonth}
-                onDeleteMonth={handleDeleteMonth}
-                onOpenSummarySheet={() => setActiveTab('charts')}
-                isSummaryActive={false}
-                onOpenChangeLog={() => setActiveTab('changelog')}
-                isChangeLogActive={false}
-                isTableActive={true}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: Summary Sheet with Visual Graphs & Multi-Month Analytics */}
-        {activeTab === 'charts' && (
-          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden space-y-1.5">
+          {/* Tab 2: Summary Sheet with Visual Graphs & Multi-Month Analytics */}
+          {activeTab === 'charts' && (
             <div className="flex-1 min-h-0 flex flex-col">
               {hasDataForSelectedYear && currentMonth ? (
                 <DataVisualization
@@ -3440,30 +3420,10 @@ export default function App() {
                 </div>
               )}
             </div>
+          )}
 
-            {/* Excel-style Bottom Sheet Tabs on Summary Sheet */}
-            <div className="shrink-0 no-print">
-              <MonthSheetTabs
-                months={displayedMonthsForTabs}
-                activeMonthId={hasDataForSelectedYear ? activeMonthId : ''}
-                onSelectMonth={handleSelectMonth}
-                onAddNewMonth={() => setIsNewMonthModalOpen(true)}
-                onRenameMonth={handleRenameMonth}
-                onDuplicateMonth={handleDuplicateMonth}
-                onDeleteMonth={handleDeleteMonth}
-                onOpenSummarySheet={() => setActiveTab('charts')}
-                isSummaryActive={true}
-                onOpenChangeLog={() => setActiveTab('changelog')}
-                isChangeLogActive={false}
-                isTableActive={false}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Tab 3: Monthly Budget Summary */}
-        {activeTab === 'summary' && (
-          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden space-y-1.5">
+          {/* Tab 3: Monthly Budget Summary */}
+          {activeTab === 'summary' && (
             <div className="flex-1 min-h-0 flex flex-col">
               {hasDataForSelectedYear && currentMonth ? (
                 <MonthlySummary
@@ -3499,30 +3459,10 @@ export default function App() {
                 </div>
               )}
             </div>
+          )}
 
-            {/* Excel-style Bottom Sheet Tabs */}
-            <div className="shrink-0 no-print">
-              <MonthSheetTabs
-                months={displayedMonthsForTabs}
-                activeMonthId={hasDataForSelectedYear ? activeMonthId : ''}
-                onSelectMonth={handleSelectMonth}
-                onAddNewMonth={() => setIsNewMonthModalOpen(true)}
-                onRenameMonth={handleRenameMonth}
-                onDuplicateMonth={handleDuplicateMonth}
-                onDeleteMonth={handleDeleteMonth}
-                onOpenSummarySheet={() => setActiveTab('charts')}
-                isSummaryActive={false}
-                onOpenChangeLog={() => setActiveTab('changelog')}
-                isChangeLogActive={false}
-                isTableActive={false}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Tab 4: Audit Change Log Sheet */}
-        {activeTab === 'changelog' && (
-          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden space-y-1.5">
+          {/* Tab 4: Audit Change Log Sheet */}
+          {activeTab === 'changelog' && (
             <div className="flex-1 min-h-0 flex flex-col">
               <ChangeLogSheet
                 currentYear={selectedYear}
@@ -3530,26 +3470,26 @@ export default function App() {
                 onAddNewMonth={() => setIsNewMonthModalOpen(true)}
               />
             </div>
+          )}
+        </div>
 
-            {/* Excel-style Bottom Sheet Tabs */}
-            <div className="shrink-0 no-print">
-              <MonthSheetTabs
-                months={displayedMonthsForTabs}
-                activeMonthId={hasDataForSelectedYear ? activeMonthId : ''}
-                onSelectMonth={handleSelectMonth}
-                onAddNewMonth={() => setIsNewMonthModalOpen(true)}
-                onRenameMonth={handleRenameMonth}
-                onDuplicateMonth={handleDuplicateMonth}
-                onDeleteMonth={handleDeleteMonth}
-                onOpenSummarySheet={() => setActiveTab('charts')}
-                isSummaryActive={false}
-                onOpenChangeLog={() => setActiveTab('changelog')}
-                isChangeLogActive={true}
-                isTableActive={false}
-              />
-            </div>
-          </div>
-        )}
+        {/* Excel-style Persistent Bottom Sheet Tabs dock */}
+        <div className="shrink-0 no-print">
+          <MonthSheetTabs
+            months={displayedMonthsForTabs}
+            activeMonthId={hasDataForSelectedYear ? activeMonthId : ''}
+            onSelectMonth={handleSelectMonth}
+            onAddNewMonth={() => setIsNewMonthModalOpen(true)}
+            onRenameMonth={handleRenameMonth}
+            onDuplicateMonth={handleDuplicateMonth}
+            onDeleteMonth={handleDeleteMonth}
+            onOpenSummarySheet={() => setActiveTab('charts')}
+            isSummaryActive={activeTab === 'charts'}
+            onOpenChangeLog={() => setActiveTab('changelog')}
+            isChangeLogActive={activeTab === 'changelog'}
+            isTableActive={activeTab === 'sheet'}
+          />
+        </div>
       </main>
 
       {/* 5. Locked Minimalist Clean Footer (Non-editable, permanently visible at bottom) */}
