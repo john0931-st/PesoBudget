@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.11.0` (2026-11-30 · 8:52 AM PHT) — *Settings & Sync & Security & Auth Improvements*
+**Current Version:** `v2.12.0` (2026-11-30 · 9:03 AM PHT) — *Core Logic & Settings & Sync Improvements*
 
+- **v2.12.0** (2026-11-30 · 9:03 AM PHT) — **Core Logic & Settings & Sync Improvements**
+  - Updated Portable Crypto cloud synchronization and offline handling.
+  - Updated Local Folder Sync cloud synchronization and offline handling.
+  - Updated Change Log Service functionality and layout.
+  - Updated Sheet Storage & Templates functionality and layout.
 - **v2.11.0** (2026-11-30 · 8:52 AM PHT) — **Settings & Sync & Security & Auth Improvements**
   - Updated Settings & Backups functionality and layout.
   - Updated Main Workspace functionality and layout.
@@ -41,11 +46,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated Global Theme & Layout functionality and layout.
   - Updated searchable User Manual (PDF) with visual diagrams and documentation (Formula Edit (fx Edit)).
   - Updated Feature Coach Tutorial computations and financial logic.
-- **v2.8.0** (2026-11-29 · 5:05 PM PHT) — **New Features: Spreadsheet & Cells & Workspace & Navigation**
-  - Added Cell Clipboard (core logic).
-  - Updated styling and cell colors for Total, Salary, Balance in the Budget Table.
-  - Updated Main Workspace computations and financial logic.
-  - Updated searchable User Manual (PDF) with visual diagrams and documentation (Multi-Cell Range Selection, Copy & Paste Across Sheets).
 <!-- AUTO-RELEASE-END -->
 
 ---
