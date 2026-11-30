@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.9.0` (2026-11-29 · 7:05 PM PHT) — *Spreadsheet & Cells & Theme & Visual Design Improvements*
+**Current Version:** `v2.10.0` (2026-11-30 · 8:39 AM PHT) — *Import & Export & Reports & Export Improvements*
 
+- **v2.10.0** (2026-11-30 · 8:39 AM PHT) — **Import & Export & Reports & Export Improvements**
+  - Updated Import & Export styling and Light/Dark theme appearance.
+  - Updated PDF & Print Output functionality and layout.
+  - Updated Excel Export functionality and layout.
+  - Updated Data Export cloud synchronization and offline handling.
 - **v2.9.0** (2026-11-29 · 7:05 PM PHT) — **Spreadsheet & Cells & Theme & Visual Design Improvements**
   - Updated styling and cell colors for Total, Salary, Balance in the Budget Table.
   - Updated Global Theme & Layout functionality and layout.
@@ -41,11 +46,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated Main Workspace functionality and layout.
   - Updated application configuration and package dependencies.
   - Automatically updated downloadable User Manual (PDF) with the latest release notes and version.
-- **v2.7.0** (2026-11-29 · 11:33 AM PHT) — **Formulas & Editing & Spreadsheet & Cells Improvements**
-  - Updated Auto Computations computations and financial logic.
-  - Updated styling and cell colors for QR PH, Metrobank, Total, Salary, Balance, MP2, GoTyme in the Budget Table.
-  - Updated Formula Editor computations and financial logic ("Total Expenses:", "2. Less Total (All Expenses):").
-  - Updated Sheet Storage & Templates computations and financial logic.
 <!-- AUTO-RELEASE-END -->
 
 ---
