@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.10.0` (2026-11-30 · 8:39 AM PHT) — *Import & Export & Reports & Export Improvements*
+**Current Version:** `v2.11.0` (2026-11-30 · 8:52 AM PHT) — *Settings & Sync & Security & Auth Improvements*
 
+- **v2.11.0** (2026-11-30 · 8:52 AM PHT) — **Settings & Sync & Security & Auth Improvements**
+  - Updated Settings & Backups functionality and layout.
+  - Updated Main Workspace functionality and layout.
+  - Updated Password Verification styling and Light/Dark theme appearance.
+  - Updated Sheet Tabs functionality and layout.
 - **v2.10.0** (2026-11-30 · 8:39 AM PHT) — **Import & Export & Reports & Export Improvements**
   - Updated Import & Export styling and Light/Dark theme appearance.
   - Updated PDF & Print Output functionality and layout.
@@ -41,11 +46,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated styling and cell colors for Total, Salary, Balance in the Budget Table.
   - Updated Main Workspace computations and financial logic.
   - Updated searchable User Manual (PDF) with visual diagrams and documentation (Multi-Cell Range Selection, Copy & Paste Across Sheets).
-- **v2.7.1** (2026-11-29 · 11:46 AM PHT) — **Sheets & Templates & Workspace & Navigation Improvements**
-  - Updated Sheet Tabs styling and Light/Dark theme appearance.
-  - Updated Main Workspace functionality and layout.
-  - Updated application configuration and package dependencies.
-  - Automatically updated downloadable User Manual (PDF) with the latest release notes and version.
 <!-- AUTO-RELEASE-END -->
 
 ---
