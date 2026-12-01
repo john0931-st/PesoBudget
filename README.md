@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.12.0` (2026-11-30 · 9:03 AM PHT) — *Core Logic & Settings & Sync Improvements*
+**Current Version:** `v2.13.0` (2026-12-01 · 7:29 PM PHT) — *PWA & Assets & Security & Auth Improvements*
 
+- **v2.13.0** (2026-12-01 · 7:29 PM PHT) — **PWA & Assets & Security & Auth Improvements**
+  - Updated PWA & Public Assets computations and financial logic ("Basic Google Account Identity", "Optional Gmail Send Permission").
+  - Updated Cloud Backup & Auth functionality and layout.
+  - Updated PWA & Public Assets cloud synchronization and offline handling.
+  - Updated Main Workspace cloud synchronization and offline handling.
 - **v2.12.0** (2026-11-30 · 9:03 AM PHT) — **Core Logic & Settings & Sync Improvements**
   - Updated Portable Crypto cloud synchronization and offline handling.
   - Updated Local Folder Sync cloud synchronization and offline handling.
@@ -41,11 +46,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated PDF & Print Output functionality and layout.
   - Updated Excel Export functionality and layout.
   - Updated Data Export cloud synchronization and offline handling.
-- **v2.9.0** (2026-11-29 · 7:05 PM PHT) — **Spreadsheet & Cells & Theme & Visual Design Improvements**
-  - Updated styling and cell colors for Total, Salary, Balance in the Budget Table.
-  - Updated Global Theme & Layout functionality and layout.
-  - Updated searchable User Manual (PDF) with visual diagrams and documentation (Formula Edit (fx Edit)).
-  - Updated Feature Coach Tutorial computations and financial logic.
 <!-- AUTO-RELEASE-END -->
 
 ---
