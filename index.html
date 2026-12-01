@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes" />
     <meta name="google-site-verification" content="usIXYrSLmFhgJIrZfQGUjghZC96EualAa6KI6bv7rxA" />
     <title>PesoBudget - Smart Philippine Expense & Payroll Tracker</title>
-    <meta name="description" content="PesoBudget: Smart Philippine Expense & Payroll Tracker with automated Metrobank/QR PH computations, Excel notes, biometrics and backup." />
+    <meta name="description" content="PesoBudget - Smart Philippine Expense & Payroll Tracker: dual-cutoff (Monthly & 15th Kinsenas) budget spreadsheet with Excel-style formulas, cell notes, interactive charts, Excel/PDF export, local Portable Password Lock encryption, and optional Google Cloud Sync." />
+    <meta property="og:site_name" content="PesoBudget" />
     <meta property="og:title" content="PesoBudget - Smart Philippine Expense & Payroll Tracker" />
-    <meta property="og:description" content="PesoBudget: Smart Philippine Expense & Payroll Tracker with automated Metrobank/QR PH computations, Excel notes, biometrics and backup." />
+    <meta property="og:description" content="PesoBudget - Smart Philippine Expense & Payroll Tracker: dual-cutoff (Monthly & 15th Kinsenas) budget spreadsheet with Excel-style formulas, cell notes, interactive charts, Excel/PDF export, local Portable Password Lock encryption, and optional Google Cloud Sync." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://pesobudget-ph.web.app/" />
     <meta property="og:image" content="https://pesobudget-ph.web.app/pwa-512x512.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PesoBudget - Smart Philippine Expense & Payroll Tracker" />
+    <meta name="twitter:description" content="PesoBudget - Smart Philippine Expense & Payroll Tracker for Monthly & 15th Kinsenas payroll budgeting, formulas, analytics, exports, and optional Google Cloud Sync." />
     <meta name="twitter:image" content="https://pesobudget-ph.web.app/pwa-512x512.png" />
     <meta name="theme-color" content="#020617" />
     <script>
@@ -46,9 +49,12 @@
   </head>
   <body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased font-sans selection:bg-emerald-100 selection:text-emerald-900 dark:selection:bg-emerald-900/60 dark:selection:text-emerald-100 overscroll-none transition-colors duration-150">
     <div id="root">
-      <main style="max-width:720px;margin:48px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6;">
+      <main style="max-width:760px;margin:48px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6;">
         <h1>PesoBudget - Smart Philippine Expense &amp; Payroll Tracker</h1>
-        <p>PesoBudget is a Philippine Peso expense, payroll, Metrobank, and QR PH budget spreadsheet tracker with optional Google Sign-In cloud backup via Firebase Firestore and Gmail 6-digit OTP verification.</p>
+        <p>PesoBudget is an offline-first Philippine Peso payroll and expense budgeting spreadsheet web app built for dual-cutoff (Monthly &amp; 15th Kinsenas) tracking, Excel-compatible formulas, cell notes, interactive analytics, Excel/CSV/PDF exports, and optional PBKDF2/AES-GCM Portable Password Lock encryption.</p>
+        <h2>Google Sign-In &amp; Data Access</h2>
+        <p>You can use PesoBudget completely offline with local device storage only. If you optionally sign in with Google for Firebase Cloud Backup &amp; Sync, PesoBudget accesses your basic Google profile (name, verified email, profile picture via <code>openid</code>, <code>email</code>, <code>profile</code>) to isolate your private cloud workspace, and optionally requests <code>gmail.send</code> solely to email a 6-digit one-time verification code to your own Gmail inbox. PesoBudget never reads, scans, or stores Gmail messages.</p>
+        <p>Support &amp; Data Requests: <a href="mailto:archiejp21@gmail.com">archiejp21@gmail.com</a></p>
         <p>
           <a href="https://pesobudget-ph.web.app/privacy.html">Privacy Policy</a> |
           <a href="https://pesobudget-ph.web.app/terms.html">Terms of Service</a>

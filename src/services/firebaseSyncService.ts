@@ -324,6 +324,10 @@ async function sendOtpViaBrowserGmailApi(
     body: JSON.stringify({ raw }),
   });
 
+  if (res.status === 401 || res.status === 403) {
+    setGoogleOAuthAccessToken(null);
+  }
+
   return res.ok;
 }
 

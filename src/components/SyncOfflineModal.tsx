@@ -433,23 +433,46 @@ export const SyncOfflineModal: React.FC<SyncOfflineModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div>
-                  <span className="text-[10px] lg:text-xs uppercase font-bold text-amber-700 dark:text-amber-400 tracking-wider block">
-                    Sign In Target Google Account (Auto 6-Digit Gmail Code)
-                  </span>
-                  <span className="text-[11px] lg:text-xs text-slate-600 dark:text-slate-300">
-                    Automatically emails a 6-digit code to your Gmail (with send permission) before uploading offline changes.
-                  </span>
+              <div className="space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div>
+                    <span className="text-[10px] lg:text-xs uppercase font-bold text-amber-700 dark:text-amber-400 tracking-wider block">
+                      Sign In Target Google Account (Cloud Sync &amp; 6-Digit Code)
+                    </span>
+                    <span className="text-[11px] lg:text-xs text-slate-600 dark:text-slate-300">
+                      Uses your Google profile for private Firebase storage plus optional <code className="font-mono text-[10px] bg-slate-200/70 dark:bg-slate-700 px-1 rounded">gmail.send</code> solely to send your 6-digit code—never reads Gmail.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isAuthenticating || !isOnline}
+                    onClick={handleGoogleSignIn}
+                    className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:bg-slate-400 dark:disabled:bg-slate-700 text-white text-xs lg:text-sm font-bold rounded-lg cursor-pointer shrink-0"
+                  >
+                    {isAuthenticating ? 'Sending Code...' : 'Sign in with Google'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={isAuthenticating || !isOnline}
-                  onClick={handleGoogleSignIn}
-                  className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:bg-slate-400 dark:disabled:bg-slate-700 text-white text-xs lg:text-sm font-bold rounded-lg cursor-pointer shrink-0"
-                >
-                  {isAuthenticating ? 'Sending Code...' : 'Sign in with Google'}
-                </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80 dark:border-slate-700/80 text-[10px] lg:text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>In-memory token only · Private per-user Firebase sync.</span>
+                  <div className="flex items-center gap-3 font-semibold">
+                    <a
+                      href="https://pesobudget-ph.web.app/privacy.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      Privacy Policy
+                    </a>
+                    <a
+                      href="https://pesobudget-ph.web.app/terms.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      Terms of Service
+                    </a>
+                  </div>
+                </div>
               </div>
             )}
             {accountError && (

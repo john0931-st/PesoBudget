@@ -236,7 +236,7 @@ export function downloadBudgetPdf(
 
   sheetsToExport.forEach((sheet, idx) => {
     if (idx > 0) doc.addPage('a4', 'landscape');
-    const titleHeader = sheet.sheetTitle || `SALARY MONITORING ${sheet.year || ctx.currentYear}`;
+    const titleHeader = sheet.sheetTitle || `PESOBUDGET ${sheet.year || ctx.currentYear}`;
     const totLbl = sheet.rows['total']?.label || 'Total';
     const salLbl = sheet.rows['salary']?.label || 'Salary';
     const balLbl = sheet.rows['balance']?.label || 'Balance';

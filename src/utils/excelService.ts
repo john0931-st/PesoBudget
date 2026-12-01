@@ -169,7 +169,7 @@ export function exportMonthToExcel(month: MonthData): void {
   const sheetName = month.name.slice(0, 31).replace(/[\\/?*[\]]/g, '_');
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
 
-  const filename = `Salary_Monitoring_${month.name.toLowerCase().replace(/\s+/g, '_')}.xlsx`;
+  const filename = `PesoBudget_${month.name.toLowerCase().replace(/\s+/g, '_')}.xlsx`;
   XLSX.writeFile(wb, filename);
 }
 
@@ -302,8 +302,8 @@ export function exportSummaryToExcel(months: Record<string, MonthData>, yearLabe
   XLSX.utils.book_append_sheet(wb, ws, 'Overall Summary');
 
   const filename = yearLabel
-    ? `Salary_Monitoring_Summary_${yearLabel}.xlsx`
-    : `Salary_Monitoring_Complete_Summary.xlsx`;
+    ? `PesoBudget_Summary_${yearLabel}.xlsx`
+    : `PesoBudget_Complete_Summary.xlsx`;
   XLSX.writeFile(wb, filename);
 }
 
@@ -336,8 +336,8 @@ export function exportAllMonthsToExcel(months: Record<string, MonthData>, yearLa
   }
 
   const filename = yearLabel
-    ? `Salary_Monitoring_${yearLabel}_Sheets_With_Summary.xlsx`
-    : `Salary_Monitoring_All_Months_With_Summary.xlsx`;
+    ? `PesoBudget_${yearLabel}_Sheets_With_Summary.xlsx`
+    : `PesoBudget_All_Months_With_Summary.xlsx`;
   XLSX.writeFile(wb, filename);
 }
 

@@ -33,8 +33,8 @@ service cloud.firestore {
     }
 
     function isNotBlocked(userId) {
-      let profile = get(/databases/$(database)/documents/users/$(userId)).data;
-      return !('status' in profile) || profile.status != 'blocked';
+      let path = /databases/$(database)/documents/users/$(userId);
+      return !exists(path) || !('status' in get(path).data) || get(path).data.status != 'blocked';
     }
 
     // Validation helper for /users/{userId}
@@ -223,7 +223,7 @@ service cloud.firestore {
       // Real-time synced monthly budget sheets (subcollection under owner)
       match /sheets/{monthId} {
         allow get: if isValidId(userId) && isValidId(monthId) && isOwner(userId) && isNotBlocked(userId);
-        allow list: if isValidId(userId) && isOwner(userId) && isNotBlocked(userId) && resource.data.ownerUid == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
         allow create: if isValidId(userId)
           && isValidId(monthId)
           && isOwner(userId)
@@ -259,7 +259,7 @@ service cloud.firestore {
       // Cloud Backup Snapshots (immutable point-in-time snapshots)
       match /backups/{backupId} {
         allow get: if isValidId(userId) && isValidId(backupId) && isOwner(userId) && isNotBlocked(userId);
-        allow list: if isValidId(userId) && isOwner(userId) && isNotBlocked(userId) && resource.data.ownerUid == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
         allow create: if isValidId(userId)
           && isValidId(backupId)
           && isOwner(userId)

@@ -1,6 +1,6 @@
 {
   "name": "PesoBudget - Smart Philippine Expense & Payroll Tracker",
-  "description": "Comprehensive Philippine Peso expense tracking spreadsheet with automated Metrobank/QR PH computations, Excel-style formula support, cell notes, and budget visualizations.",
+  "description": "Comprehensive Philippine Peso expense and dual-cutoff payroll tracking spreadsheet with Excel-style formula support, cell notes, interactive analytics, Excel/PDF exports, Portable Password Lock encryption, and optional Google Cloud Sync.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

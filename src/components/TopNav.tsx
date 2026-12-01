@@ -46,7 +46,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             PesoBudget
           </span>
           <span className="text-[10.5px] sm:text-[11px] lg:text-xs font-semibold tracking-wider text-emerald-700 dark:text-emerald-400 uppercase whitespace-nowrap">
-            Expense & Payroll Tracker
+            <span className="hidden sm:inline">Smart Philippine </span>Expense &amp; Payroll Tracker
           </span>
         </div>
       </div>

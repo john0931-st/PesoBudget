@@ -144,8 +144,8 @@ function buildPortableIndexHtml(params: {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes" />
-    <title>PesoBudget - Smart Expense &amp; Payroll Tracker</title>
-    <meta name="description" content="PesoBudget: Offline & Online Philippine Expense & Payroll Tracker" />
+    <title>PesoBudget - Smart Philippine Expense &amp; Payroll Tracker</title>
+    <meta name="description" content="PesoBudget - Smart Philippine Expense & Payroll Tracker: Offline & Online dual-cutoff budget spreadsheet" />
     <meta name="theme-color" content="#0f172a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

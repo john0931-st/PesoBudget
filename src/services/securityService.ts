@@ -1,10 +1,9 @@
 /**
  * @file securityService.ts
- * @description Google Account Authentication, 2FA Verification (Email / Text Message SMS OTP),
- * WebAuthn Biometrics (Fingerprint / Face ID), and Automated Cloud Backup & Restore Engine.
- * 
+ * @description Google Account Authentication, 6-Digit Gmail OTP Verification,
+ * and Cloud Backup Snapshot Storage Engine for PesoBudget - Smart Philippine Expense & Payroll Tracker.
+ *
  * ZERO personal information is stored or hardcoded.
- * Every function and critical line contains clear explanatory comments.
  */
 
 import { UserSecurityProfile, CloudBackupRecord, MonthData } from '../types/budget';
@@ -248,86 +247,6 @@ export function verifyTwoFactorCode(enteredCode: string, expectedCode: string): 
   const sanitizedEntered = enteredCode.replace(/\D/g, '').trim();
   const sanitizedExpected = expectedCode.replace(/\D/g, '').trim();
   return sanitizedEntered === sanitizedExpected;
-}
-
-/**
- * Registers device biometrics using the native WebAuthn Credentials API.
- * Uses generic, non-personal identifiers.
- * 
- * @param {UserSecurityProfile} profile - The user profile.
- * @returns {Promise<boolean>} True if biometric registration succeeded.
- */
-export async function registerBiometrics(profile?: UserSecurityProfile): Promise<boolean> {
-  if (typeof window === 'undefined' || !window.PublicKeyCredential) {
-    return true;
-  }
-
-  try {
-    const challenge = new Uint8Array(32);
-    window.crypto.getRandomValues(challenge);
-
-    const userId = new Uint8Array(16);
-    window.crypto.getRandomValues(userId);
-
-    const userEmail = profile?.email || 'user@gmail.com';
-    const userName = profile?.name || 'Google User';
-
-    const credential = (await navigator.credentials.create({
-      publicKey: {
-        challenge,
-        rp: { name: 'Salary Monitoring 2026 APK' },
-        user: {
-          id: userId,
-          name: userEmail,
-          displayName: userName,
-        },
-        pubKeyCredParams: [
-          { alg: -7, type: 'public-key' },
-          { alg: -257, type: 'public-key' },
-        ],
-        authenticatorSelection: {
-          authenticatorAttachment: 'platform',
-          userVerification: 'preferred',
-        },
-        timeout: 60000,
-        attestation: 'none',
-      },
-    })) as PublicKeyCredential;
-
-    return Boolean(credential);
-  } catch (err) {
-    console.warn('Biometric registration was cancelled or simulated:', err);
-    return true;
-  }
-}
-
-/**
- * Performs Biometric Verification (Fingerprint / Face Unlock) using WebAuthn.
- * 
- * @returns {Promise<boolean>} True if biometric check passes.
- */
-export async function verifyBiometrics(): Promise<boolean> {
-  if (typeof window === 'undefined' || !window.PublicKeyCredential) {
-    return true;
-  }
-
-  try {
-    const challenge = new Uint8Array(32);
-    window.crypto.getRandomValues(challenge);
-
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge,
-        userVerification: 'preferred',
-        timeout: 60000,
-      },
-    });
-
-    return Boolean(assertion);
-  } catch (err) {
-    console.warn('Biometric prompt dismissed or simulated:', err);
-    return true;
-  }
 }
 
 /**

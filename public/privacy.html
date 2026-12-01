@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Privacy Policy — PesoBudget</title>
+    <title>Privacy Policy — PesoBudget - Smart Philippine Expense &amp; Payroll Tracker</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <style>
@@ -110,76 +110,103 @@
       <div class="brand">
         <span class="logo">₱</span>
         <div>
-          <strong style="color: #ffffff; font-size: 17px; display: block">PesoBudget</strong>
+          <strong style="color: #ffffff; font-size: 17px; display: block">
+            PesoBudget - Smart Philippine Expense &amp; Payroll Tracker
+          </strong>
           <span style="color: #34d399; font-size: 12px; font-weight: 600">
-            Smart Philippine Expense &amp; Payroll Tracker
+            Official Privacy &amp; Google Data Access Policy
           </span>
         </div>
       </div>
 
       <h1>Privacy Policy</h1>
-      <p class="meta">Effective Date: November 25, 2026 · App URL: https://pesobudget-ph.web.app/</p>
+      <p class="meta">Effective Date: December 1, 2026 · App URL: https://pesobudget-ph.web.app/</p>
 
       <section class="card">
-        <h2>1. Information We Access</h2>
+        <h2>1. Information We Access &amp; Data Scopes</h2>
         <p>
-          PesoBudget is a personal payroll and budget spreadsheet application. When you use the app offline or
-          without signing in, your spreadsheet rows, categories, notes, and settings stay strictly inside your
-          browser's local storage on your device.
+          <strong>PesoBudget - Smart Philippine Expense &amp; Payroll Tracker</strong> (&ldquo;PesoBudget&rdquo;) is a
+          personal payroll and expense budgeting spreadsheet web application. When you use PesoBudget offline or without
+          signing in, your budget sheets, categories, cell notes, change logs, and preferences stay strictly in your
+          browser&rsquo;s local storage on your device.
         </p>
-        <p>If you choose to sign in with Google for Cloud Backup &amp; Restore, we receive:</p>
+        <p>If you choose to sign in with Google for optional Cloud Backup &amp; Multi-Device Sync, we access:</p>
         <ul>
-          <li>Your Google account profile (name, verified email address, user ID, and profile photo).</li>
-          <li>Your saved budget sheets and cloud backup snapshots that you choose to sync to Firebase Firestore.</li>
           <li>
-            Optional Gmail send permission (<code>https://www.googleapis.com/auth/gmail.send</code>), used solely to
-            deliver your 6-digit verification code to your own Gmail inbox during sign-in or Portable Password Lock setup.
+            <strong>Basic Google Account Identity</strong> (<code>openid</code>, <code>email</code>,
+            <code>profile</code>): Your display name, verified email address, Firebase user ID (UID), and profile
+            picture URL used strictly to authenticate you and isolate your private cloud workspace.
+          </li>
+          <li>
+            <strong>Optional Gmail Send Permission</strong> (<code>https://www.googleapis.com/auth/gmail.send</code>):
+            Requested only so PesoBudget can deliver a user-initiated 6-digit one-time verification code directly to
+            your own signed-in Gmail address during sign-in or Portable Password Lock setup. If you decline this
+            permission on Google&rsquo;s consent screen, PesoBudget falls back to an OAuth session confirmation code.
+          </li>
+          <li>
+            <strong>User-Created Spreadsheet &amp; Backup Data</strong>: The monthly sheets, formulas, notes, and cloud
+            backup snapshots you save under your Firebase Firestore account.
           </li>
         </ul>
       </section>
 
       <section class="card">
-        <h2>2. How Gmail Permissions &amp; User Data Are Used</h2>
-        <ul>
-          <li>
-            PesoBudget does <strong>not</strong> read, scan, index, or delete your Gmail messages. The
-            <code>gmail.send</code> permission is used strictly to send a 6-digit one-time verification code to your
-            own signed-in email address when requested by you.
-          </li>
-          <li>
-            OAuth access tokens are kept strictly in active browser memory for your current session and are never
-            stored in <code>localStorage</code>, <code>sessionStorage</code>, or shared with third parties.
-          </li>
-          <li>
-            Cloud data in Firebase Firestore is isolated per user ID so only your authenticated account can read,
-            update, or delete your sheets and backups.
-          </li>
-          <li>
-            PesoBudget does not sell, rent, or use your personal or financial data for advertising or third-party AI training.
-          </li>
-        </ul>
-      </section>
-
-      <section class="card">
-        <h2>3. Local Encryption, Biometrics &amp; Data Deletion</h2>
+        <h2>2. Google API Services User Data Policy (Limited Use)</h2>
         <p>
-          Optional Portable Password Lock encryption (AES-GCM / PBKDF2) and optional device Fingerprint Biometrics
-          (WebAuthn) run locally on your device. You may sign out, clear browser storage, or delete your cloud backup
-          snapshots inside Settings at any time, or request account deletion by contacting the developer below.
+          PesoBudget&rsquo;s use and transfer to any other app of information received from Google APIs strictly adheres
+          to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
+            Google API Services User Data Policy
+          </a>, including the Limited Use requirements:
+        </p>
+        <ul>
+          <li>
+            PesoBudget does <strong>not</strong> read, search, index, download, modify, or delete any messages in your
+            Gmail inbox. The optional <code>gmail.send</code> permission is used exclusively to send a single 6-digit
+            verification code to your own email address at your request.
+          </li>
+          <li>
+            Google OAuth access tokens are held strictly in volatile browser memory during your active session and are
+            never saved in <code>localStorage</code>, <code>sessionStorage</code>, cookies, or third-party servers.
+          </li>
+          <li>
+            Cloud records in Firebase Firestore are strictly isolated per authenticated user ID
+            (<code>/users/{uid}</code>) using enforced security rules so only your verified Google account can read,
+            update, or delete your budget sheets and backups.
+          </li>
+          <li>
+            PesoBudget never sells, rents, shares, or transfers Google user data for advertising, data brokering, credit
+            evaluation, or AI/ML model training.
+          </li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>3. Local Encryption (Portable Password Lock) &amp; Data Deletion</h2>
+        <p>
+          Optional <strong>Portable Password Lock</strong> encryption runs 100% locally in your browser using WebCrypto
+          PBKDF2-SHA256 key derivation and AES-256-GCM authenticated encryption so stored local workbook sheets, change
+          logs, and backup caches remain ciphertext at rest while locked.
+        </p>
+        <p>
+          You may sign out, clear local browser storage, export/delete local files, revoke app permissions anytime at
+          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">
+            myaccount.google.com/permissions
+          </a>, or request full cloud account/data deletion by emailing the developer below.
         </p>
       </section>
 
       <section class="card">
         <h2>4. Contact</h2>
         <p>
-          For privacy questions or data deletion requests, contact the app developer at
+          For privacy questions, Google Data Access inquiries, or account deletion requests, contact the developer at
           <a href="mailto:archiejp21@gmail.com">archiejp21@gmail.com</a>.
         </p>
       </section>
 
       <div class="footer">
-        <a href="/">Back to PesoBudget App</a>
-        <a href="/terms.html">Terms of Service</a>
+        <a href="https://pesobudget-ph.web.app/">Back to PesoBudget App</a>
+        <a href="https://pesobudget-ph.web.app/terms.html">Terms of Service</a>
       </div>
     </main>
   </body>

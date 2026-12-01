@@ -1,7 +1,7 @@
 /**
  * @file budget.ts
- * @description Core TypeScript type definitions and interfaces for PesoBudget & Salary Monitoring 2026.
- * Includes complete models for spreadsheet rows, cells, monthly periods, 2FA Google security, and automated cloud backups.
+ * @description Core TypeScript type definitions and interfaces for PesoBudget - Smart Philippine Expense & Payroll Tracker.
+ * Includes complete models for spreadsheet rows, cells, monthly periods, Google Sign-In OTP security, and cloud backups.
  * Zero personal information or hardcoded credentials are stored.
  */
 
@@ -113,7 +113,7 @@ export interface BudgetRowState {
    * Setting mergedRanges to [] explicitly unmerges the row.
    */
   mergedRanges?: CellMergeRange[];
-  // Flag indicating whether this row's value is summed into Metrobank auto-computation
+  // Flag indicating whether this row's value is summed into regular cash/utility bills auto-computation
   isAutoMetrobank?: boolean;
   // Classification category for styling and aggregation
   rowType: 'expense' | 'savings' | 'bank_subtotal' | 'digital_payment' | 'grand_total' | 'income' | 'balance';
@@ -133,7 +133,7 @@ export interface MonthData {
   id: string;
   // Human-readable month title (e.g. "October 2026")
   name: string;
-  // Editable spreadsheet header title (e.g. "SALARY MONITORING 2026")
+  // Editable spreadsheet header title (e.g. "PESOBUDGET 2026")
   sheetTitle?: string;
   // Calendar year of the sheet (e.g. 2025, 2026)
   year?: number;
@@ -164,8 +164,7 @@ export type ActiveTab = 'sheet' | 'charts' | 'summary' | 'changelog';
 
 /**
  * User security and Google account authentication profile.
- * Supports authentic Google Sign-In with 2FA verification via Email or SMS Text Message,
- * followed by WebAuthn platform biometrics (Fingerprint / Face ID) and automated cloud sync.
+ * Supports authentic Google Sign-In with 6-digit Gmail OTP verification and automated cloud sync.
  */
 export interface UserSecurityProfile {
   // Flag indicating whether user has signed in with Google
@@ -176,11 +175,11 @@ export interface UserSecurityProfile {
   name: string;
   // User's Google profile picture URL or placeholder
   picture?: string;
-  // User's registered phone number for SMS 2-step verification
+  // Optional phone number field kept for profile compatibility
   phoneNumber?: string;
-  // Whether Two-Factor Authentication is enabled (mandatory for APK security)
+  // Whether Two-Factor Authentication is enabled
   has2FA: boolean;
-  // Current active 2FA method: email verification, text message (SMS), or biometrics
+  // Active 2FA method
   twoFactorMethod?: 'email' | 'sms' | 'biometric';
   // Flag whether email was verified via 6-digit OTP
   isEmailVerified?: boolean;
@@ -188,11 +187,9 @@ export interface UserSecurityProfile {
   isPhoneVerified?: boolean;
   // 6-digit 2FA Security PIN / TOTP backup code
   twoFactorPin?: string;
-  // Whether biometric authentication (Fingerprint / Face ID via WebAuthn) is registered
+  // Legacy compatibility flags (always false; fingerprint/biometric lock removed)
   hasBiometrics: boolean;
-  // Whether biometrics are actively bound to the authenticated Google account
   biometricBound?: boolean;
-  // WebAuthn registered credential ID if available
   biometricCredentialId?: string;
   // Flag tracking whether the current app session has passed 2FA verification
   isSessionUnlocked?: boolean;

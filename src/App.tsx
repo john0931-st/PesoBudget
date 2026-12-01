@@ -463,7 +463,7 @@ export default function App() {
         const role =
           accessProfile?.role || (isDeveloperAdminEmail(email) ? 'admin' : 'user');
         const accessStatus =
-          accessProfile?.status || (role === 'admin' ? 'approved' : 'approved');
+          accessProfile?.status || (role === 'admin' ? 'approved' : 'pending');
 
         setSecurityProfile((prev) => {
           const updated: UserSecurityProfile = {
@@ -566,11 +566,19 @@ export default function App() {
     }
   }, [activeMonthId]);
 
-  // Automated continuous Firebase Cloud sync and auto-restore hook (protects pending offline edits!)
+  const verifiedFirebaseUid =
+    !isOtpChallengeActive() &&
+    securityProfile.isAuthenticated &&
+    securityProfile.isEmailVerified &&
+    firebaseUser?.uid
+      ? firebaseUser.uid
+      : null;
+
+  // Automated continuous Firebase Cloud sync and auto-restore hook (protects pending offline edits & pre-OTP sign-ins!)
   const { isSyncingFirebase, acknowledgeSyncedSnapshot } = useAutoBackup({
     months,
     securityProfile,
-    firebaseUid: firebaseUser?.uid || null,
+    firebaseUid: verifiedFirebaseUid,
     isAuthReady,
     isOnline,
     hasPendingOfflineChanges: offlineCount > 0,
@@ -2803,7 +2811,6 @@ export default function App() {
 
   /**
    * Restores spreadsheet data from Google Cloud backup snapshot.
-   * Invoked when user completes 2FA & biometrics and selects "Restore from Cloud" in SecurityGate.
    */
   const handleRestoreFromCloud = useCallback(() => {
     const backups = getCloudBackups();
@@ -2826,13 +2833,13 @@ export default function App() {
         setActiveMonthId(firstId);
       }
     }
-    // Mark session as unlocked with 2FA and biometrics bound
+    // Mark session as unlocked
     setSecurityProfile((prev) => {
       const updated = {
         ...prev,
         isSessionUnlocked: true,
-        hasBiometrics: true,
-        biometricBound: true,
+        hasBiometrics: false,
+        biometricBound: false,
       };
       saveSecurityProfile(updated);
       return updated;
@@ -2841,7 +2848,6 @@ export default function App() {
 
   /**
    * Initializes a fresh, clean default spreadsheet template.
-   * Invoked when user completes 2FA & biometrics and selects "Create New" in SecurityGate.
    */
   const handleCreateNewSheet = useCallback(() => {
     // Generate fresh clean month (blank on shared deployment)
@@ -2856,13 +2862,13 @@ export default function App() {
     // Save cloud backup of the clean sheet
     createGoogleCloudBackup(freshMonths, securityProfile);
 
-    // Mark session as unlocked with 2FA and biometrics bound
+    // Mark session as unlocked
     setSecurityProfile((prev) => {
       const updated = {
         ...prev,
         isSessionUnlocked: true,
-        hasBiometrics: true,
-        biometricBound: true,
+        hasBiometrics: false,
+        biometricBound: false,
       };
       saveSecurityProfile(updated);
       return updated;

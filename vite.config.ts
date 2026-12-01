@@ -198,7 +198,7 @@ function buildPortablePayload(publicDir: string, portableDistDir: string): strin
 
   let manifestJson = JSON.stringify(
     {
-      name: 'PesoBudget - Smart Expense & Payroll Tracker',
+      name: 'PesoBudget - Smart Philippine Expense & Payroll Tracker',
       short_name: 'PesoBudget',
       start_url: '../index.html',
       display: 'standalone',
@@ -437,9 +437,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'PesoBudget - Smart Expense & Payroll Tracker',
+          name: 'PesoBudget - Smart Philippine Expense & Payroll Tracker',
           short_name: 'PesoBudget',
-          description: 'Philippine Peso Salary and Expense Monitoring Spreadsheet with Metrobank and QR PH Auto Computations',
+          description:
+            'Smart Philippine Expense & Payroll Tracker with dual-cutoff spreadsheet budgeting, formulas, cell notes, analytics, Excel/PDF exports, Portable Password Lock encryption, and optional Google Cloud Sync.',
           theme_color: '#0f172a',
           background_color: '#ffffff',
           display: 'standalone',

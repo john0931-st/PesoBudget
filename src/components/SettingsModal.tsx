@@ -1583,27 +1583,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <UserCircle2 className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-xs lg:text-sm font-bold text-slate-900 dark:text-slate-100">
-                      Sign in with Google (Auto 6-Digit Gmail Code)
+              <div className="space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <UserCircle2 className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs lg:text-sm font-bold text-slate-900 dark:text-slate-100">
+                        Sign in with Google (Cloud Sync &amp; 6-Digit Verification)
+                      </div>
+                      <p className="text-[11px] lg:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                        Accesses your Google name, email &amp; photo to isolate your private Firebase backups, plus optional <code className="font-mono text-[10px] bg-slate-200/70 dark:bg-slate-700 px-1 rounded">gmail.send</code> permission solely to email your 6-digit code—never reads Gmail.
+                      </p>
                     </div>
-                    <p className="text-[11px] lg:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
-                      Automatically emails a 6-digit verification code to your Gmail inbox after you grant Gmail send permission—no SMTP setup required.
-                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isAuthenticating}
+                    onClick={handleGoogleSignIn}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs lg:text-sm font-bold rounded-md cursor-pointer transition-colors shrink-0 disabled:opacity-50"
+                  >
+                    <LogIn className="w-3.5 h-3.5 text-emerald-400 dark:text-white" />
+                    <span>{isAuthenticating ? 'Sending Code...' : 'Sign in with Google'}</span>
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 text-[10.5px] lg:text-xs text-slate-500 dark:text-slate-400">
+                  <span>Optional for offline local use · OAuth token stays in memory only.</span>
+                  <div className="flex items-center gap-3 shrink-0 font-semibold">
+                    <a
+                      href="https://pesobudget-ph.web.app/privacy.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      Privacy Policy
+                    </a>
+                    <a
+                      href="https://pesobudget-ph.web.app/terms.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      Terms of Service
+                    </a>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={isAuthenticating}
-                  onClick={handleGoogleSignIn}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs lg:text-sm font-bold rounded-md cursor-pointer transition-colors shrink-0 disabled:opacity-50"
-                >
-                  <LogIn className="w-3.5 h-3.5 text-emerald-400 dark:text-white" />
-                  <span>{isAuthenticating ? 'Sending Code...' : 'Sign in with Google'}</span>
-                </button>
               </div>
             )}
           </div>
