@@ -939,7 +939,7 @@ export function downloadUserManualPdf(): {
       feature: 'Bottom Sheet Tabs',
       location: 'Below the table',
       explanation:
-        'Lets you switch between cutoff sheets in the selected fiscal year (carrying active copied cells cleanly across sheets) or jump straight to Summary Charts and the Audit Change Log.',
+        'Lets you switch between cutoff sheets in the selected fiscal year (carrying active copied cells cleanly across sheets) or jump straight to Summary & Graphs, Monthly Summary, and the Audit Change Log on both mobile and desktop.',
     },
   ];
 
@@ -987,15 +987,15 @@ export function downloadUserManualPdf(): {
     },
     {
       feature: 'Copy & Paste Across Sheets',
-      location: 'Table Top-Right Icons / Ctrl+C & Ctrl+V',
+      location: 'Table Top-Right Icons / Ctrl+C & V (Cmd on Mac)',
       explanation:
         'Copies single cells or ranges including raw values, =formulas, sticky notes, and remarks onto any sheet via the top-right Copy and Paste icons (Paste stays grayed out until copied and grays out again once pasted).',
     },
     {
       feature: 'Undo & Redo Controls',
-      location: 'Table Title Arrows & Ctrl+Z / Ctrl+Y',
+      location: 'Table Title Arrows & Ctrl+Z/Y (Cmd+Z / Shift+Z on Mac)',
       explanation:
-        'Reverses or reapplies recent worksheet edits, pastes, row moves, merges, clears, and batch remark updates via the icon-only arrow buttons in the table title or Ctrl+Z / Ctrl+Y.',
+        'Reverses or reapplies recent worksheet edits, pastes, row moves, merges, clears, and batch remark updates via the icon-only arrow buttons in the table title or Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z on Mac).',
     },
     {
       feature: 'Remarks Filter & Batch Settle',
@@ -1118,10 +1118,10 @@ export function downloadUserManualPdf(): {
         'Filters sheets by calendar year and switches display amounts across PHP, USD, EUR, JPY, and other international currencies.',
     },
     {
-      feature: 'Adaptive Screen Layout',
-      location: 'Automatic Across Devices',
+      feature: 'Adaptive Cross-OS Ergonomics',
+      location: 'Automatic (iOS, Android, Mac, Windows)',
       explanation:
-        'Scales table width, padding, and font sizes smoothly from mobile screens to desktop monitors using vertical-only scrolling.',
+        'Adapts table density, prevents iOS Safari auto-zoom and notch overlap, closes popups with Android Back gestures, prevents trackpad overscroll Back swipes, and matches Cmd/Ctrl shortcut labels without altering the design.',
     },
     {
       feature: 'Add Sheet & Deferred Carryover',
@@ -1187,7 +1187,7 @@ export function downloadUserManualPdf(): {
       feature: 'Local data/ Folder Sync',
       location: 'Settings -> Connect data/ Folder',
       explanation:
-        'Links a local folder on desktop browsers so every edit auto-saves directly into local JSON database files.',
+        'Links a local folder in desktop Chrome, Edge, or Brave (Windows/macOS) to auto-save local JSON files, while mobile browsers (iOS/Android) use All-in-One JSON, Portable ZIP, or Cloud Sync.',
     },
     {
       feature: 'Android Studio Project Export',
@@ -1276,7 +1276,7 @@ export function downloadUserManualPdf(): {
     [
       'Step 5',
       'Copy/Paste, Customize, Undo & Merge',
-      'Select cells or ranges (Shift+Click or the top-right Range icon), press Copy (Ctrl+C), switch sheets and tap the top-right Paste icon (Ctrl+V) to transfer values, =formulas, notes, and remarks (Paste automatically grays out after pasting), undo/redo via top-left arrows or Ctrl+Z / Ctrl+Y, rename categories, and merge cells.',
+      'Select cells or ranges (Shift+Click or the top-right Range icon), press Copy (Ctrl+C / Cmd+C), switch sheets and tap Paste (Ctrl+V / Cmd+V) to transfer values, =formulas, notes, and remarks (Paste automatically grays out after pasting), undo/redo via top-left arrows or Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z on Mac), rename categories, and merge cells.',
     ],
     [
       'Step 6',
@@ -1318,8 +1318,9 @@ export function downloadUserManualPdf(): {
 
   const tips: string[] = [
     '- Keep your expense rows updated and use the centered Remarks Filter bar or Settle Unset shortcut to verify every obligation before cutoff while Total, Salary, and Balance comparison remarks update automatically.',
-    '- Select any cell or range (Shift+Click, Shift+Arrows, or the top-right Range icon), click the top-right Copy icon (Ctrl+C), switch to any sheet tab, select a target cell, and click the top-right Paste icon (Ctrl+V); Paste automatically grays out once pasting completes.',
-    '- Use the Undo/Redo arrows in the table title bar or press Ctrl+Z / Ctrl+Y to revert or reapply changes, alongside Arrow keys, Tab, and Enter/F2 for fast keyboard entry.',
+    '- Select any cell or range (Shift+Click, Shift+Arrows, or the top-right Range icon), click Copy (Ctrl+C / Cmd+C), switch to any sheet tab, select a target cell, and click Paste (Ctrl+V / Cmd+V); Paste automatically grays out once pasting completes.',
+    '- Use the Undo/Redo arrows in the table title bar or press Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z on Mac) to revert or reapply changes, alongside Arrow keys, Tab, and Enter/F2 for fast keyboard entry.',
+    '- On phones and tablets, use the bottom sheet dock to jump between monthly cutoffs, Summary & Graphs, Monthly Summary, and Change Log; Android Back gestures cleanly dismiss open popups and iPhone safe-area padding keeps bars clear of the home indicator.',
     '- Rename any payment or savings row inline under PAYMENTS and PesoBudget updates that label across Summary, Charts, and Reports automatically.',
     '- When working offline on the public link, edits stay safely queued locally; upon reconnection, choose Upload & Sync Now so your offline edits replace older cloud data.',
     '- Signing in with Google automatically emails a 6-digit verification code via your granted Gmail send permission (or uses a verified OAuth confirmation fallback); sync alerts appear cleanly at the top of the screen.',

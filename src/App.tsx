@@ -105,6 +105,7 @@ import {
 import { UpdateChangesModal, ReleaseNoteEntry } from './components/UpdateChangesModal';
 import { ActionMessageModal, ActionMessageVariant } from './components/ActionMessageModal';
 import releaseNotesData from './data/releaseNotes.json';
+import { PLATFORM_SHORTCUTS } from './utils/platform';
 
 import {
   Calendar,
@@ -769,6 +770,99 @@ export default function App() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isCurrencyMenuOpen]);
+
+  // Android / mobile browser Back-button & edge-swipe dismissal for open modals/dropdowns
+  const hasOpenOverlay = Boolean(
+    actionModal ||
+      noDataPopupYear !== null ||
+      noteTarget ||
+      isCoachTutorialOpen ||
+      isTourOpen ||
+      isAdminModalOpen ||
+      isSyncModalOpen ||
+      isSettingsModalOpen ||
+      isImportExportModalOpen ||
+      isNewMonthModalOpen ||
+      isSalaryModalOpen ||
+      isYearDropdownOpen ||
+      isCurrencyMenuOpen
+  );
+  const closeTopmostOverlayRef = useRef<() => void>(() => {});
+  closeTopmostOverlayRef.current = () => {
+    if (actionModal) {
+      setActionModal(null);
+    } else if (noDataPopupYear !== null) {
+      setNoDataPopupYear(null);
+    } else if (noteTarget) {
+      setNoteTarget(null);
+    } else if (isCoachTutorialOpen) {
+      setIsCoachTutorialOpen(false);
+    } else if (isTourOpen) {
+      setIsTourOpen(false);
+    } else if (isAdminModalOpen) {
+      setIsAdminModalOpen(false);
+    } else if (isSyncModalOpen) {
+      setIsSyncModalOpen(false);
+    } else if (isSettingsModalOpen) {
+      setIsSettingsModalOpen(false);
+    } else if (isImportExportModalOpen) {
+      setIsImportExportModalOpen(false);
+    } else if (isNewMonthModalOpen) {
+      setIsNewMonthModalOpen(false);
+    } else if (isSalaryModalOpen) {
+      setIsSalaryModalOpen(false);
+    } else if (isYearDropdownOpen) {
+      setIsYearDropdownOpen(false);
+      setYearActionError(null);
+      setConfirmDeleteYear(null);
+    } else if (isCurrencyMenuOpen) {
+      setIsCurrencyMenuOpen(false);
+    }
+  };
+  const pushedHistoryOverlayRef = useRef(false);
+  const closingFromPopStateRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.history?.pushState) return;
+    if (hasOpenOverlay) {
+      if (!pushedHistoryOverlayRef.current) {
+        try {
+          const prevState =
+            window.history.state && typeof window.history.state === 'object'
+              ? window.history.state
+              : {};
+          window.history.pushState({ ...prevState, pbOverlay: true }, '');
+          pushedHistoryOverlayRef.current = true;
+        } catch {
+          // ignore restricted history environments
+        }
+      }
+    } else {
+      if (pushedHistoryOverlayRef.current && !closingFromPopStateRef.current) {
+        pushedHistoryOverlayRef.current = false;
+        try {
+          if (window.history.state && (window.history.state as { pbOverlay?: boolean }).pbOverlay) {
+            window.history.back();
+          }
+        } catch {
+          // ignore
+        }
+      }
+      closingFromPopStateRef.current = false;
+    }
+  }, [hasOpenOverlay]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      if (!pushedHistoryOverlayRef.current) return;
+      pushedHistoryOverlayRef.current = false;
+      closingFromPopStateRef.current = true;
+      closeTopmostOverlayRef.current();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // When user selects a year from dropdown beside Add Sheet:
   // Shows a 5-second modern loading screen and loads the sheets under the selected year
@@ -2065,7 +2159,7 @@ export default function App() {
       emitToast({
         type: 'info',
         title: payload.rowCount === 1 && payload.colCount === 1 ? 'Cell Copied' : 'Cells Copied',
-        message: `Copied ${payload.summaryLabel} from ${payload.sourceSheetName}${extrasText}. Select a target cell on any sheet & press Ctrl+V or the top-right Paste icon.`,
+        message: `Copied ${payload.summaryLabel} from ${payload.sourceSheetName}${extrasText}. Select a target cell on any sheet & press ${PLATFORM_SHORTCUTS.paste} or the top-right Paste icon.`,
         durationMs: 3200,
       });
     },
@@ -2796,7 +2890,7 @@ export default function App() {
       variant: 'blocked',
       title: 'Reset Budget Workbook?',
       message: confirmText,
-      detail: 'You can undo immediately with Ctrl+Z or restore from a JSON/cloud backup.',
+      detail: `You can undo immediately with ${PLATFORM_SHORTCUTS.undo} or restore from a JSON/cloud backup.`,
       confirmLabel: 'Reset Workbook',
       onConfirm: () => {
         const pairedMonths = isSharedPublicDeployment()
@@ -3489,7 +3583,7 @@ export default function App() {
         </div>
 
         {/* Excel-style Persistent Bottom Sheet Tabs dock */}
-        <div className="shrink-0 no-print">
+        <div className="shrink-0 no-print pb-safe-x">
           <MonthSheetTabs
             months={displayedMonthsForTabs}
             activeMonthId={hasDataForSelectedYear ? activeMonthId : ''}
@@ -3500,6 +3594,8 @@ export default function App() {
             onDeleteMonth={handleDeleteMonth}
             onOpenSummarySheet={() => setActiveTab('charts')}
             isSummaryActive={activeTab === 'charts'}
+            onOpenMonthlySummary={() => setActiveTab('summary')}
+            isMonthlySummaryActive={activeTab === 'summary'}
             onOpenChangeLog={() => setActiveTab('changelog')}
             isChangeLogActive={activeTab === 'changelog'}
             isTableActive={activeTab === 'sheet'}
@@ -3510,7 +3606,7 @@ export default function App() {
       {/* 5. Locked Minimalist Clean Footer (Non-editable, permanently visible at bottom) */}
       <footer
         aria-label="Application attribution"
-        className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-1.5 sm:py-2 shrink-0 select-none pointer-events-none transition-colors"
+        className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 pt-1.5 sm:pt-2 pb-safe-footer shrink-0 select-none pointer-events-none transition-colors"
       >
         <div className="w-full mx-auto flex items-center justify-center text-xs sm:text-[13px] lg:text-sm text-slate-500 dark:text-slate-400 font-medium text-center">
           {LOCKED_AUTHOR_FOOTER.text}

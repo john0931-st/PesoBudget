@@ -5,6 +5,8 @@
  * CSS custom properties so popups and modals never extend past visible browser chrome.
  */
 
+import { getPlatformInfo } from './platform';
+
 export interface BrowserChromeState {
   isStandalone: boolean;
   isMobileBrowser: boolean;
@@ -99,6 +101,7 @@ export function syncViewportChromeVars(): BrowserChromeState {
   root.dataset.browserTopBar = state.hasTopAddressBar ? 'true' : 'false';
   root.dataset.browserBottomBar = state.hasBottomNavBar ? 'true' : 'false';
   root.dataset.standalone = state.isStandalone ? 'true' : 'false';
+  root.dataset.os = getPlatformInfo().os;
 
   return state;
 }

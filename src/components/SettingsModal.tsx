@@ -53,6 +53,7 @@ import {
   type PortableLockMetadata,
 } from '../utils/portableCrypto';
 import { downloadUserManualPdf, getCurrentManualVersion } from '../utils/manualPdfService';
+import { getPlatformInfo, PLATFORM_SHORTCUTS } from '../utils/platform';
 import { PasswordConfirmModal } from './PasswordConfirmModal';
 import { ActionMessageModal, type ActionMessageVariant } from './ActionMessageModal';
 import {
@@ -1332,7 +1333,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleDownloadUserManualPdf = () => {
     try {
       const { filename, pageCount, version } = downloadUserManualPdf();
-      const msg = `Downloaded ${filename} (${pageCount} pages, ${version}). Open it in any PDF reader and press Ctrl+F / Cmd+F to search any feature or guideline.`;
+      const msg = `Downloaded ${filename} (${pageCount} pages, ${version}). Open it in any PDF reader and press ${PLATFORM_SHORTCUTS.find} to search any feature or guideline.`;
       setFeedback({ type: 'success', text: msg });
       setActionPopup({
         variant: 'success',
@@ -2005,9 +2006,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>
                     Link <strong className="font-mono">PesoBudget/data</strong>, save 1 all-in-one <strong className="font-mono">.json</strong>, or multi-select <strong className="font-mono">.json</strong> files.
                   </span>
+                ) : getPlatformInfo().isMobileOS ? (
+                  <span>
+                    On {getPlatformInfo().isIOS ? 'iPhone/iPad' : 'Android'}, save 1 all-in-one <strong className="font-mono">.json</strong> or select multiple <strong className="font-mono">.json</strong> files to load together.
+                  </span>
                 ) : (
                   <span>
-                    Save 1 all-in-one <strong className="font-mono">.json</strong> or select multiple <strong className="font-mono">.json</strong> files (<strong className="font-mono">sheets.json</strong> + <strong className="font-mono">years.json</strong>) to load together.
+                    Save 1 all-in-one <strong className="font-mono">.json</strong>, multi-select <strong className="font-mono">.json</strong> files, or use desktop Chrome/Edge/Brave to link <strong className="font-mono">PesoBudget/data</strong>.
                   </span>
                 )}
               </div>
@@ -2027,12 +2032,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={handleConnectLocalFolder}
-                      disabled={!isPortableLockSet || isFolderBusy}
+                      disabled={!isPortableLockSet || isFolderBusy || !isLocalFolderPickerSupported()}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-500 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 font-semibold text-[11px] lg:text-xs rounded cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                       title={
-                        !isPortableLockSet
+                        !isLocalFolderPickerSupported()
+                          ? getPlatformInfo().isMobileOS
+                            ? `Direct folder linking is not supported on ${getPlatformInfo().isIOS ? 'iOS/iPadOS' : 'Android'} browsers — use Export All-in-One .json or Cloud Sync instead`
+                            : 'Direct folder linking requires desktop Chrome, Edge, or Brave'
+                          : !isPortableLockSet
                           ? 'Set a Portable Password Lock first to enable Connect data/ Folder'
-                          : 'Link your extracted PesoBudget/data folder (works in standalone Chrome, Edge, or Brave on laptop/desktop)'
+                          : 'Link your extracted PesoBudget/data folder (auto-saves JSON files on desktop Chrome, Edge, or Brave)'
                       }
                     >
                       <FolderSync className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />

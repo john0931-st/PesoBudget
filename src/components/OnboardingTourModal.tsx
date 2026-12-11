@@ -16,6 +16,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { PLATFORM_SHORTCUTS } from '../utils/platform';
 
 export const TOUR_COMPLETED_KEY = 'pesobudget_tour_completed_v1';
 
@@ -55,6 +56,7 @@ const TOUR_STEPS: TourStep[] = [
     highlights: [
       'Automatic formula flow: (SALARY - Total) - (MP2 + Withdrawable) = BALANCE',
       'Total, SALARY & BALANCE remarks auto-compare against your previous sheet (Starting / Higher / Lower / Same)',
+      'Access Summary & Graphs, Monthly Summary, and Change Log anytime from the top bar or the bottom sheet dock on phones & tablets',
       'Dark mode enabled by default with instant Light/Dark toggle in the top bar',
     ],
     icon: Sparkles,
@@ -65,12 +67,12 @@ const TOUR_STEPS: TourStep[] = [
     badge: 'Speed & Precision',
     title: 'Top-Right Range, Copy & Paste + Undo/Redo',
     description:
-      'Tap any cell once for a clean action bar inside the table (never blocking the bottom sheet tabs), select multiple cells via Shift+Click/Arrows or the top-right Range icon, and Copy (Ctrl+C) & Paste (Ctrl+V) across any sheet keeping values, =formulas, sticky notes, and remarks.',
+      `Tap any cell once for a clean action bar inside the table (never blocking the bottom sheet tabs), select multiple cells via Shift+Click/Arrows or the top-right Range icon, and Copy (${PLATFORM_SHORTCUTS.copy}) & Paste (${PLATFORM_SHORTCUTS.paste}) across any sheet keeping values, =formulas, sticky notes, and remarks.`,
     highlights: [
       'Press Enter or F2 (or double-click) to edit amounts (= for math) and labels, or tap fx Edit on Total, SALARY, and BALANCE under Monthly/Kinsenas',
       'When extra buttons overflow (such as on SALARY), a subtle swipe animation and animated edge arrows (« / ») show you can swipe inside the bar',
       'Use the icon-only Range, Copy & Paste buttons at the top-right of the table (Paste grays out automatically when empty or after pasting)',
-      'Press Ctrl+Z anytime to Undo edits (including pastes), Ctrl+Y to Redo, merge/unmerge cutoffs, or attach cell sticky notes',
+      `Press ${PLATFORM_SHORTCUTS.undo} anytime to Undo edits (including pastes), ${PLATFORM_SHORTCUTS.redo} to Redo (shortcuts adapt to Mac ⌘ or Windows Ctrl automatically), merge/unmerge cutoffs, or attach sticky notes`,
     ],
     icon: Keyboard,
     accentClass: 'bg-sky-600 text-white',
@@ -112,7 +114,7 @@ const TOUR_STEPS: TourStep[] = [
     highlights: [
       'When back online, you decide whether to upload your offline edits or discard them',
       'Signing in with Google in Settings sends a strict 6-digit verification code to Gmail',
-      'Background monitor checks the public web link status and notifies you at the top',
+      'Tailored ergonomics per device: Android Back gesture closes popups, iPhone blocks auto-zoom & respects notches, and desktop Chrome/Edge/Brave supports local data/ folder sync',
     ],
     icon: WifiOff,
     accentClass: 'bg-amber-600 text-white',

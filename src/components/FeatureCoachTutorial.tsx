@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { ActiveTab } from '../types/budget';
+import { PLATFORM_SHORTCUTS } from '../utils/platform';
 
 export const COACH_STORAGE_PREFIX = 'pesobudget_coach_tutorial_v1_';
 
@@ -53,9 +54,9 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Budget Sheet',
       title: 'Centered Title, Options & Clipboard Icons',
       whatItDoes:
-        'Keeps the sheet title centered between top-left Undo/Redo arrows and top-right icon-only Range, Copy, and Paste buttons.',
+        `Keeps the sheet title centered between top-left Undo/Redo arrows (${PLATFORM_SHORTCUTS.undo} / ${PLATFORM_SHORTCUTS.redo}) and top-right icon-only Range, Copy, and Paste buttons.`,
       whatYouCanDo:
-        'Tap the three-dot menu to rename the title, add/remove columns, or merge cells, or use the top-right Range, Copy, and Paste icons (Paste grays out until cells are copied and clears after pasting).',
+        `Tap the three-dot menu to rename the title, add/remove columns, or merge cells, or use the top-right Range, Copy (${PLATFORM_SHORTCUTS.copy}), and Paste (${PLATFORM_SHORTCUTS.paste}) icons (Paste grays out until cells are copied and clears after pasting).`,
       preferredPlacement: 'bottom',
     },
     {
@@ -88,7 +89,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       whatItDoes:
         'Stores monthly or 15th Kinsenas bill amounts (Lazada and Others merge Monthly + Kinsenas) with formulas, notes, and cross-sheet clipboard support.',
       whatYouCanDo:
-        'Tap once for compact Edit, Move, Merge, Clear, and Note actions cleanly above the bottom tabs, or select cells and use the top-right Range & Copy icons (Ctrl+C), switch sheets, and tap Paste (Ctrl+V).',
+        `Tap once for compact Edit, Move, Merge, Clear, and Note actions cleanly above the bottom tabs, or select cells and use the top-right Range & Copy icons (${PLATFORM_SHORTCUTS.copy}), switch sheets, and tap Paste (${PLATFORM_SHORTCUTS.paste}).`,
       preferredPlacement: 'bottom',
     },
     {
@@ -119,9 +120,9 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Budget Sheet',
       title: 'Cutoff Tabs, Cross-Sheet Paste, Summary & Log',
       whatItDoes:
-        'Switches between monthly sheets (while keeping copied cells ready to paste), opens visual reports, and tracks your edit history.',
+        'Switches between monthly sheets (while keeping copied cells ready to paste) and gives instant mobile and desktop access to Summary & Graphs, Monthly Summary, and Change Log.',
       whatYouCanDo:
-        'Copy cells on one sheet, tap another sheet tab here, select a destination cell, and click the top-right Paste icon (Ctrl+V). Open Summary & Graphs or Change Log anytime for their own guides.',
+        `Copy cells on one sheet, tap another sheet tab here, select a destination cell, and click the top-right Paste icon (${PLATFORM_SHORTCUTS.paste}). Open Summary & Graphs, Monthly Summary, or Change Log anytime for their own guides.`,
       preferredPlacement: 'top',
     },
   ],

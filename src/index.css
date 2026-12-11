@@ -116,6 +116,29 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   top: max(calc(var(--pb-vp-top, 0px) + var(--pb-safe-pad-top, 12px)), calc(env(safe-area-inset-top, 0px) + 12px));
 }
 
+.pb-safe-footer {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+.pb-safe-x {
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+  padding-right: max(0px, env(safe-area-inset-right, 0px));
+}
+
+/* Prevent accidental browser Back/Forward swipe during horizontal trackpad scrolling on macOS/Windows */
+.pb-scroll-contain-x {
+  overscroll-behavior-x: contain;
+}
+
+/* Prevent iOS Safari / iPhone PWA viewport auto-zoom when focusing inputs smaller than 16px */
+html[data-os="ios"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-os="ios"] textarea,
+html[data-os="ios"] select {
+  font-size: max(16px, 1em);
+}
+
 /* Smooth GPU-composited row animations (insert, reorder settle) */
 @keyframes pbRowEnter {
   0% {

@@ -21,6 +21,7 @@ import {
 } from '../types/budget';
 import { INITIAL_ROW_ORDER } from '../utils/storage';
 import { clampMenuPosition } from '../utils/viewport';
+import { PLATFORM_SHORTCUTS } from '../utils/platform';
 import {
   canColumnMerge,
   findMergeRangeCoveringColumn,
@@ -1004,6 +1005,25 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
   };
 
   /**
+   * Keeps the edited cell comfortably visible above Android/iOS soft keyboards when entering edit mode on touch devices
+   */
+  useEffect(() => {
+    if (!viewport.isTouchDevice) return;
+    const targetRowId = editingCell?.rowId || editingLabelRowId;
+    const targetCol = editingCell?.column || (editingLabelRowId ? 'payments' : null);
+    if (!targetRowId || !targetCol) return;
+
+    const timer = setTimeout(() => {
+      const cellEl = tableScrollRef.current?.querySelector(
+        `[data-cell-key="${CSS.escape(`${targetRowId}::${targetCol}`)}"]`
+      ) as HTMLElement | null;
+      cellEl?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+    }, 280);
+
+    return () => clearTimeout(timer);
+  }, [editingCell, editingLabelRowId, viewport.isTouchDevice]);
+
+  /**
    * 4-way Arrow, Shift+Arrow range selection, Tab, Enter/F2, Ctrl+C/V Copy-Paste, and Escape keyboard navigation
    */
   useEffect(() => {
@@ -1555,7 +1575,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                   type="button"
                   disabled={!canUndo || !onUndo}
                   onClick={() => onUndo?.()}
-                  title="Undo (Ctrl+Z)"
+                  title={`Undo (${PLATFORM_SHORTCUTS.undo})`}
                   aria-label="Undo"
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
                 >
@@ -1565,7 +1585,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                   type="button"
                   disabled={!canRedo || !onRedo}
                   onClick={() => onRedo?.()}
-                  title="Redo (Ctrl+Y)"
+                  title={`Redo (${PLATFORM_SHORTCUTS.redo})`}
                   aria-label="Redo"
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
                 >
@@ -1639,10 +1659,10 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                   }}
                   title={
                     !activeCell
-                      ? 'Select a cell or range to copy (Ctrl+C)'
+                      ? `Select a cell or range to copy (${PLATFORM_SHORTCUTS.copy})`
                       : isMultiCellSelection && selectionRect
-                      ? `Copy ${selectionRect.rowCount}×${selectionRect.colCount} cells (Ctrl+C)`
-                      : 'Copy selected cell or range (Ctrl+C)'
+                      ? `Copy ${selectionRect.rowCount}×${selectionRect.colCount} cells (${PLATFORM_SHORTCUTS.copy})`
+                      : `Copy selected cell or range (${PLATFORM_SHORTCUTS.copy})`
                   }
                   aria-label="Copy cell or range"
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-sky-600 dark:text-sky-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
@@ -1661,8 +1681,8 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
                     !cellClipboard
                       ? 'Paste (no copied cell or range)'
                       : !activeCell
-                      ? `Select a target cell to paste "${cellClipboard.summaryLabel}" (Ctrl+V)`
-                      : `Paste "${cellClipboard.summaryLabel}" here (Ctrl+V)`
+                      ? `Select a target cell to paste "${cellClipboard.summaryLabel}" (${PLATFORM_SHORTCUTS.paste})`
+                      : `Paste "${cellClipboard.summaryLabel}" here (${PLATFORM_SHORTCUTS.paste})`
                   }
                   aria-label="Paste copied cell or range"
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-emerald-600 dark:text-emerald-400 hover:bg-slate-200/80 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white/80 dark:disabled:hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
@@ -1765,7 +1785,7 @@ export const BudgetTable: React.FC<BudgetTableProps> = ({
         {/* Dynamic Header & Body Columns (Vertical Scroll Only - Zero Horizontal Scroll) */}
         <div
           ref={tableScrollRef}
-          className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden"
+          className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden pb-scroll-contain-x"
         >
           <table className="w-full max-w-full min-h-full border-collapse font-sans table-fixed">
             <thead className="sticky top-0 z-10 bg-slate-50/95 dark:bg-slate-800/90 backdrop-blur-xs border-b border-slate-300/90 dark:border-slate-700 shadow-[0_1px_0_0_rgba(15,23,42,0.06)] dark:shadow-[0_1px_0_0_rgba(255,255,255,0.04)]">
