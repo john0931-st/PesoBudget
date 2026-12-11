@@ -11,21 +11,33 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Mail,
+  MessageSquare,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import {
   ADMIN_EMAIL,
+  deleteSuggestionForAdmin,
+  fetchAllSuggestionsForAdmin,
   fetchAllUsersForAdmin,
   isDeveloperAdminEmail,
+  updateSuggestionStatusForAdmin,
   updateUserAccessStatus,
 } from '../services/firebaseSyncService';
-import { AdminUserRecord, TopToastItem, UserAccessStatus } from '../types/budget';
+import {
+  AdminUserRecord,
+  SuggestionStatus,
+  TopToastItem,
+  UserAccessStatus,
+  UserSuggestionRecord,
+} from '../types/budget';
 import { PUBLIC_LINK_URL, PublicLinkStatus } from '../hooks/usePublicLinkMonitor';
 
 interface AdminModalProps {
@@ -47,12 +59,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   onCheckPublicLink,
   onEmitToast,
 }) => {
+  const [activeAdminTab, setActiveAdminTab] = useState<'users' | 'suggestions'>('users');
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
+  const [suggestions, setSuggestions] = useState<UserSuggestionRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | UserAccessStatus>('all');
+  const [suggestionFilter, setSuggestionFilter] = useState<'all' | SuggestionStatus>('all');
   const [updatingUid, setUpdatingUid] = useState<string | null>(null);
+  const [updatingSuggestionId, setUpdatingSuggestionId] = useState<string | null>(null);
 
   const isAuthorizedAdmin = isDeveloperAdminEmail(currentEmail);
 
@@ -76,11 +93,30 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     }
   }, [isAuthorizedAdmin, isOnline, onEmitToast]);
 
+  const loadSuggestions = useCallback(async () => {
+    if (!isAuthorizedAdmin || !isOnline) return;
+    setIsLoadingSuggestions(true);
+    try {
+      const list = await fetchAllSuggestionsForAdmin();
+      setSuggestions(list);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to fetch user suggestions.';
+      onEmitToast({
+        type: 'error',
+        title: 'Suggestions Fetch Failed',
+        message: msg,
+      });
+    } finally {
+      setIsLoadingSuggestions(false);
+    }
+  }, [isAuthorizedAdmin, isOnline, onEmitToast]);
+
   useEffect(() => {
     if (isOpen && isAuthorizedAdmin && isOnline) {
       void loadUsers();
+      void loadSuggestions();
     }
-  }, [isOpen, isAuthorizedAdmin, isOnline, loadUsers]);
+  }, [isOpen, isAuthorizedAdmin, isOnline, loadUsers, loadSuggestions]);
 
   const counts = useMemo(() => {
     let approved = 0;
@@ -107,7 +143,65 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     });
   }, [users, statusFilter, searchQuery]);
 
+  const newSuggestionsCount = useMemo(
+    () => suggestions.filter((s) => s.status === 'new').length,
+    [suggestions]
+  );
+
+  const filteredSuggestions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return suggestions.filter((s) => {
+      if (suggestionFilter !== 'all' && s.status !== suggestionFilter) return false;
+      if (!q) return true;
+      return (
+        s.replyEmail.toLowerCase().includes(q) ||
+        s.message.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q)
+      );
+    });
+  }, [suggestions, suggestionFilter, searchQuery]);
+
   if (!isOpen || !isAuthorizedAdmin) return null;
+
+  const handleToggleSuggestionStatus = async (item: UserSuggestionRecord) => {
+    const nextStatus: SuggestionStatus = item.status === 'new' ? 'reviewed' : 'new';
+    setUpdatingSuggestionId(item.id);
+    try {
+      await updateSuggestionStatusForAdmin(item.id, nextStatus);
+      setSuggestions((prev) =>
+        prev.map((s) => (s.id === item.id ? { ...s, status: nextStatus } : s))
+      );
+    } catch (err) {
+      onEmitToast({
+        type: 'error',
+        title: 'Status Update Failed',
+        message: err instanceof Error ? err.message : 'Could not update suggestion status.',
+      });
+    } finally {
+      setUpdatingSuggestionId(null);
+    }
+  };
+
+  const handleDeleteSuggestion = async (suggestionId: string) => {
+    setUpdatingSuggestionId(suggestionId);
+    try {
+      await deleteSuggestionForAdmin(suggestionId);
+      setSuggestions((prev) => prev.filter((s) => s.id !== suggestionId));
+      onEmitToast({
+        type: 'info',
+        title: 'Suggestion Deleted',
+        message: 'Removed suggestion entry from inbox.',
+      });
+    } catch (err) {
+      onEmitToast({
+        type: 'error',
+        title: 'Delete Failed',
+        message: err instanceof Error ? err.message : 'Could not delete suggestion.',
+      });
+    } finally {
+      setUpdatingSuggestionId(null);
+    }
+  };
 
   const handleSetUserStatus = async (userRecord: AdminUserRecord, nextStatus: UserAccessStatus) => {
     if (isDeveloperAdminEmail(userRecord.email)) {
@@ -308,7 +402,42 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             </div>
           </div>
 
-          {/* Search & Filter Controls */}
+          {/* Admin Section Tabs: Users vs User Suggestions Inbox */}
+          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+            <button
+              type="button"
+              onClick={() => setActiveAdminTab('users')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                activeAdminTab === 'users'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Users ({counts.total})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveAdminTab('suggestions')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                activeAdminTab === 'suggestions'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Suggestions ({suggestions.length})</span>
+              {newSuggestionsCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[10px] font-mono">
+                  {newSuggestionsCount} new
+                </span>
+              )}
+            </button>
+          </div>
+
+          {activeAdminTab === 'users' ? (
+            <>
+              {/* Search & Filter Controls */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -487,6 +616,129 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               })
             )}
           </div>
+            </>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search suggestions by reply email, topic, or keyword..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs lg:text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(['all', 'new', 'reviewed'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setSuggestionFilter(tab)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize border transition-colors cursor-pointer ${
+                        suggestionFilter === tab
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={isLoadingSuggestions || !isOnline}
+                    onClick={() => void loadSuggestions()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isLoadingSuggestions ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="border border-slate-200 dark:border-slate-700 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto">
+                {isLoadingSuggestions && suggestions.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Loading user suggestions...
+                  </div>
+                ) : filteredSuggestions.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No recommendations or suggestions submitted yet.
+                  </div>
+                ) : (
+                  filteredSuggestions.map((s) => {
+                    const busy = updatingSuggestionId === s.id;
+                    const replyHref = `mailto:${encodeURIComponent(s.replyEmail)}?subject=${encodeURIComponent(
+                      `Re: PesoBudget ${s.category} Suggestion`
+                    )}`;
+                    return (
+                      <div key={s.id} className="p-3.5 space-y-2 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 text-[10.5px] font-bold">
+                              {s.category}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                s.status === 'new'
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {s.status}
+                            </span>
+                            <span className="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 truncate">
+                              Reply to: {s.replyEmail}
+                            </span>
+                          </div>
+                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 shrink-0">
+                            {s.createdAt ? new Date(s.createdAt).toLocaleString() : 'Recent'}
+                          </span>
+                        </div>
+
+                        <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-lg p-2.5">
+                          {s.message}
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-500 dark:text-slate-400">
+                          <span className="truncate">
+                            {[s.appVersion, s.deviceInfo].filter(Boolean).join(' · ')}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <a
+                              href={replyHref}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors"
+                            >
+                              <Mail className="w-3 h-3" />
+                              <span>Reply</span>
+                            </a>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleToggleSuggestionStatus(s)}
+                              className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              {s.status === 'new' ? 'Mark Reviewed' : 'Reopen'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleDeleteSuggestion(s.id)}
+                              className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/70 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 cursor-pointer disabled:opacity-50"
+                              title="Delete suggestion"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer */}

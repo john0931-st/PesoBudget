@@ -30,7 +30,6 @@ interface DataVisualizationProps {
   allMonths?: Record<string, MonthData>;
   onSelectMonth?: (monthId: string) => void;
   onCardChange?: (cardIndex: number) => void;
-  onViewModeChange?: (mode: 'cards' | 'full_report') => void;
 }
 
 export const DataVisualization: React.FC<DataVisualizationProps> = ({
@@ -38,21 +37,15 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
   allMonths = {},
   onSelectMonth,
   onCardChange,
-  onViewModeChange,
 }) => {
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
   const [hoveredSlice, setHoveredSlice] = useState<string | null>(null);
   const [selectedSliceId, setSelectedSliceId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'cards' | 'full_report'>('cards');
   useCurrency();
 
   useEffect(() => {
     onCardChange?.(currentCardIndex);
   }, [currentCardIndex, onCardChange]);
-
-  useEffect(() => {
-    onViewModeChange?.(viewMode);
-  }, [viewMode, onViewModeChange]);
 
   // Automatically reset slice highlight when tapping or clicking outside
   useEffect(() => {
@@ -150,7 +143,7 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
     ref: cardContainerRef,
     onNext: handleNextCard,
     onPrev: handlePrevCard,
-    enabled: viewMode === 'cards',
+    enabled: true,
   });
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -219,6 +212,32 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
 
   const plannedTotal = plannedMetrobank + plannedQrPh;
 
+  // Individual deferred bill items across all sheets in the current workbook/year
+  const deferredItems = useMemo(() => {
+    const items: { id: string; sheetId: string; label: string; amount: number; note?: string; sheetName: string }[] = [];
+    sheets.forEach((sheet) => {
+      Object.keys(sheet.rows).forEach((id) => {
+        const row = sheet.rows[id];
+        if (row && (row.remarks === 'Next Payroll' || row.remarks === 'Deferred')) {
+          const val =
+            (row.cutoff15th?.value || 0) +
+            (row.monthly?.value && !row.cutoff15th?.value ? row.monthly.value : 0);
+          if (val > 0) {
+            items.push({
+              id: `${sheet.id}_${id}`,
+              sheetId: sheet.id,
+              label: row.label,
+              amount: val,
+              note: row.monthly?.note || row.cutoff15th?.note,
+              sheetName: sheet.name,
+            });
+          }
+        }
+      });
+    });
+    return items;
+  }, [sheets]);
+
   // Donut chart geometry calculations
   let currentAngle = 0;
   const donutSlices = expenseCategories
@@ -275,44 +294,17 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
 
   return (
     <div className="w-full flex-1 min-h-0 flex flex-col select-none space-y-1">
-      {/* Top Header: Overall Summary Indicator and View Mode Toggle */}
+      {/* Top Header: Overall Summary Indicator */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 shrink-0 print:hidden">
         <div className="text-xs lg:text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
           Overall Summary & Graphs · <span className="font-mono text-emerald-800 dark:text-emerald-400">{sheetCount} Sheets ({historicalCalendarMonths.length} Months)</span>
-        </div>
-        <div
-          data-coach-target="coach-charts-view-toggle"
-          className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700"
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode('cards')}
-            className={`px-2.5 py-1 text-xs lg:text-sm font-semibold rounded-md transition-all cursor-pointer ${
-              viewMode === 'cards'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs font-bold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-            }`}
-          >
-            Card Carousel
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('full_report')}
-            className={`px-2.5 py-1 text-xs lg:text-sm font-semibold rounded-md transition-all cursor-pointer ${
-              viewMode === 'full_report'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs font-bold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-            }`}
-          >
-            Full 7-Page Report
-          </button>
         </div>
       </div>
 
       {/* Modern Bullet Page Indicator (No Numbers, Clean Modern Design Just Above the Cards) */}
       <div
         data-coach-target="coach-charts-carousel-dots"
-        className={`flex items-center justify-center gap-1.5 py-0.5 shrink-0 print:hidden ${viewMode === 'full_report' ? 'hidden' : 'flex'}`}
+        className="flex items-center justify-center gap-1.5 py-0.5 shrink-0 print:hidden"
       >
         {Array.from({ length: totalCards }).map((_, idx) => (
           <button
@@ -330,14 +322,12 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
         ))}
       </div>
 
-      {/* The Single Card View (Interactive Carousel - hidden during print and when full report is active) */}
+      {/* The Single Card View (Interactive Carousel - hidden during print) */}
       <div
         ref={cardContainerRef}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className={`w-full flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xs p-3 sm:p-4 lg:p-5 transition-all touch-pan-y overscroll-x-contain flex flex-col justify-between overflow-hidden ${
-          viewMode === 'cards' ? 'flex print:hidden' : 'hidden'
-        }`}
+        className="w-full flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xs p-3 sm:p-4 lg:p-5 transition-all touch-pan-y overscroll-x-contain flex flex-col justify-between overflow-hidden print:hidden"
       >
         {/* CARD 0 (PAGE 1): FINANCIAL SNAPSHOT - SCROLLABLE */}
         {currentCardIndex === 0 && (
@@ -955,6 +945,43 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* Individual Deferred Bill Items (clickable to jump to sheet) */}
+                  {deferredItems.length > 0 ? (
+                    <div className="pt-1 space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                        <span>Deferred Items ({deferredItems.length})</span>
+                        <span className="font-normal text-slate-500 dark:text-slate-400 normal-case">Tap to open sheet</span>
+                      </div>
+                      <div className="max-h-36 overflow-y-auto pr-0.5 space-y-1.5">
+                        {deferredItems.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => onSelectMonth?.(item.sheetId)}
+                            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 text-left text-xs bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800/70 rounded-lg hover:bg-amber-50/70 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {item.label}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                                {item.sheetName}{item.note ? ` · ${item.note}` : ''}
+                              </div>
+                            </div>
+                            <span className="font-mono font-bold text-amber-800 dark:text-amber-300 tabular-nums shrink-0">
+                              {formatPHP(item.amount)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>All obligations are settled — no bills deferred to next payroll.</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1192,14 +1219,8 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
           )}
         </div>
 
-      {/* Whole Summary Report: Rendered on screen when Full 7-Page Report is selected AND automatically printed during print */}
-      <div
-        className={`w-full ${
-          viewMode === 'full_report'
-            ? 'flex-1 min-h-0 overflow-y-auto bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs'
-            : 'hidden print:block'
-        }`}
-      >
+      {/* Whole Summary Report: Rendered exclusively during print */}
+      <div className="w-full hidden print:block">
         <PrintableSummaryReport
           combinedMonth={combinedMonth}
           allMonths={allMonths}

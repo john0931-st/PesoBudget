@@ -27,9 +27,12 @@ import type {
   AdminUserRecord,
   CloudBackupRecord,
   MonthData,
+  SuggestionCategory,
+  SuggestionStatus,
   UserAccessStatus,
   UserRole,
   UserSecurityProfile,
+  UserSuggestionRecord,
 } from '../types/budget';
 import { getCloudBackups, saveCloudBackups } from './securityService';
 
@@ -981,5 +984,267 @@ export async function fetchFirebaseBackups(uid: string): Promise<CloudBackupReco
     return records;
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, backupsPath);
+  }
+}
+
+function escapeHtmlForEmail(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function buildSuggestionMailtoHref(params: {
+  replyEmail: string;
+  category: SuggestionCategory;
+  message: string;
+  appVersion?: string;
+  deviceInfo?: string;
+}): string {
+  const safeReply = params.replyEmail.trim();
+  const subject = `[PesoBudget ${params.category}] Suggestion from ${safeReply}`;
+  const bodyLines = [
+    `Reply-To Email: ${safeReply}`,
+    `Category: ${params.category}`,
+    ...(params.appVersion ? [`App Version: ${params.appVersion}`] : []),
+    ...(params.deviceInfo ? [`Device: ${params.deviceInfo}`] : []),
+    '',
+    'Recommendation / Improvement:',
+    params.message.trim(),
+  ];
+  return `mailto:${ADMIN_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
+    bodyLines.join('\n')
+  )}`;
+}
+
+async function sendSuggestionViaBrowserGmailApi(
+  accessToken: string,
+  params: {
+    senderEmail: string;
+    replyEmail: string;
+    category: SuggestionCategory;
+    message: string;
+    appVersion?: string;
+    deviceInfo?: string;
+  }
+): Promise<boolean> {
+  const cleanToken = accessToken.trim();
+  if (!cleanToken || /\s/.test(cleanToken) || cleanToken.length < 20 || cleanToken.length > 4096) {
+    return false;
+  }
+
+  const safeFrom = params.senderEmail.replace(/[\r\n<>]/g, '').trim() || ADMIN_EMAIL;
+  const safeReply = params.replyEmail.replace(/[\r\n<>]/g, '').trim();
+  const safeCategory = params.category.replace(/[\r\n<>]/g, '').trim();
+  const safeVersion = escapeHtmlForEmail((params.appVersion || 'Unknown').slice(0, 32));
+  const safeDevice = escapeHtmlForEmail((params.deviceInfo || 'Browser').slice(0, 120));
+  const safeMsgHtml = escapeHtmlForEmail(params.message.trim()).replace(/\r?\n/g, '<br />');
+  const subject = `[PesoBudget Feedback - ${safeCategory}] From ${safeReply}`;
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #0f172a; color: #f8fafc; padding: 24px; border-radius: 14px; border: 1px solid #1e293b;">
+      <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #34d399; margin-bottom: 6px;">PesoBudget User Feedback</div>
+      <h2 style="margin: 0 0 14px; font-size: 18px; color: #ffffff;">${escapeHtmlForEmail(safeCategory)}</h2>
+      <div style="background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; color: #cbd5e1;">
+        <div><strong>Reply Email:</strong> <a href="mailto:${escapeHtmlForEmail(safeReply)}" style="color: #34d399;">${escapeHtmlForEmail(safeReply)}</a></div>
+        <div><strong>Google Account:</strong> ${escapeHtmlForEmail(safeFrom)}</div>
+        <div><strong>App Version:</strong> ${safeVersion}</div>
+        <div><strong>Device:</strong> ${safeDevice}</div>
+      </div>
+      <div style="background: #1e293b; border-radius: 10px; padding: 16px; font-size: 14px; line-height: 1.6; color: #f1f5f9;">
+        ${safeMsgHtml}
+      </div>
+    </div>
+  `;
+
+  const mimeMessage = [
+    `From: PesoBudget Feedback <${safeFrom}>`,
+    `Reply-To: ${safeReply}`,
+    `To: ${ADMIN_EMAIL}`,
+    `Subject: ${subject}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset="UTF-8"',
+    '',
+    htmlBody,
+  ].join('\r\n');
+
+  const raw = encodeUtf8Base64Url(mimeMessage);
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cleanToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ raw }),
+  });
+
+  if (res.status === 401 || res.status === 403) {
+    setGoogleOAuthAccessToken(null);
+  }
+
+  return res.ok;
+}
+
+export async function submitUserSuggestion(params: {
+  replyEmail: string;
+  category: SuggestionCategory;
+  message: string;
+  appVersion?: string;
+  deviceInfo?: string;
+  gmailAccessTokenOverride?: string | null;
+}): Promise<{
+  savedToCloud: boolean;
+  emailedDirectly: boolean;
+  mailtoHref: string;
+  suggestionId?: string;
+}> {
+  const cleanReplyEmail = params.replyEmail.trim().toLowerCase().slice(0, 254);
+  if (!cleanReplyEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanReplyEmail)) {
+    throw new Error('Please enter a valid email address so I can reply to your message.');
+  }
+
+  const cleanMessage = params.message.trim().slice(0, 2000);
+  if (cleanMessage.length < 5) {
+    throw new Error('Please write at least 5 characters explaining your recommendation or suggestion.');
+  }
+
+  const cleanCategory: SuggestionCategory = (
+    ['Feature Idea', 'Improvement', 'UI / Design', 'Bug Report', 'Other'] as const
+  ).includes(params.category)
+    ? params.category
+    : 'Improvement';
+
+  const safeVersion = params.appVersion ? params.appVersion.trim().slice(0, 32) : undefined;
+  const safeDevice = params.deviceInfo ? params.deviceInfo.trim().slice(0, 120) : undefined;
+
+  const mailtoHref = buildSuggestionMailtoHref({
+    replyEmail: cleanReplyEmail,
+    category: cleanCategory,
+    message: cleanMessage,
+    appVersion: safeVersion,
+    deviceInfo: safeDevice,
+  });
+
+  const user = auth.currentUser;
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+  if (!user || !isOnline) {
+    return {
+      savedToCloud: false,
+      emailedDirectly: false,
+      mailtoHref,
+    };
+  }
+
+  const randomSuffix = Math.random().toString(36).slice(2, 8);
+  const suggestionId = `sug_${Date.now()}_${randomSuffix}`;
+  const suggestionPath = `suggestions/${suggestionId}`;
+  const payload: Record<string, unknown> = {
+    id: suggestionId,
+    senderUid: user.uid,
+    replyEmail: cleanReplyEmail,
+    category: cleanCategory,
+    message: cleanMessage,
+    status: 'new',
+    createdAt: serverTimestamp(),
+  };
+  if (user.email) payload.senderEmail = user.email.trim().slice(0, 254);
+  if (safeVersion) payload.appVersion = safeVersion;
+  if (safeDevice) payload.deviceInfo = safeDevice;
+
+  try {
+    await setDoc(doc(db, 'suggestions', suggestionId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, suggestionPath);
+  }
+
+  let emailedDirectly = false;
+  const token = params.gmailAccessTokenOverride || getGoogleOAuthAccessToken();
+  if (token) {
+    try {
+      emailedDirectly = await sendSuggestionViaBrowserGmailApi(token, {
+        senderEmail: user.email || cleanReplyEmail,
+        replyEmail: cleanReplyEmail,
+        category: cleanCategory,
+        message: cleanMessage,
+        appVersion: safeVersion,
+        deviceInfo: safeDevice,
+      });
+    } catch (err) {
+      console.warn('Could not email suggestion via Gmail API:', err);
+    }
+  }
+
+  return {
+    savedToCloud: true,
+    emailedDirectly,
+    mailtoHref,
+    suggestionId,
+  };
+}
+
+export async function fetchAllSuggestionsForAdmin(): Promise<UserSuggestionRecord[]> {
+  const user = auth.currentUser;
+  if (!user || !isDeveloperAdminEmail(user.email)) {
+    throw new Error('Admin access requires verified developer Gmail authentication.');
+  }
+
+  const suggestionsPath = 'suggestions';
+  try {
+    const snap = await getDocs(collection(db, 'suggestions'));
+    const list: UserSuggestionRecord[] = snap.docs.map((docSnap) => {
+      const d = docSnap.data();
+      return {
+        id: String(d.id || docSnap.id),
+        senderUid: String(d.senderUid || ''),
+        senderEmail: d.senderEmail ? String(d.senderEmail) : undefined,
+        replyEmail: String(d.replyEmail || ''),
+        category: (['Feature Idea', 'Improvement', 'UI / Design', 'Bug Report', 'Other'].includes(
+          String(d.category)
+        )
+          ? d.category
+          : 'Improvement') as SuggestionCategory,
+        message: String(d.message || ''),
+        appVersion: d.appVersion ? String(d.appVersion) : undefined,
+        deviceInfo: d.deviceInfo ? String(d.deviceInfo) : undefined,
+        status: (d.status === 'reviewed' ? 'reviewed' : 'new') as SuggestionStatus,
+        createdAt: toIsoString(d.createdAt),
+      };
+    });
+
+    list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    return list;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, suggestionsPath);
+  }
+}
+
+export async function updateSuggestionStatusForAdmin(
+  suggestionId: string,
+  status: SuggestionStatus
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isDeveloperAdminEmail(user.email)) {
+    throw new Error('Only the developer admin can update suggestion status.');
+  }
+  const path = `suggestions/${suggestionId}`;
+  try {
+    await updateDoc(doc(db, 'suggestions', suggestionId), { status });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteSuggestionForAdmin(suggestionId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isDeveloperAdminEmail(user.email)) {
+    throw new Error('Only the developer admin can delete suggestions.');
+  }
+  const path = `suggestions/${suggestionId}`;
+  try {
+    await deleteDoc(doc(db, 'suggestions', suggestionId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
   }
 }

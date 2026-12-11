@@ -160,7 +160,7 @@ export interface MonthData {
 }
 
 // Navigation tabs for the application
-export type ActiveTab = 'sheet' | 'charts' | 'summary' | 'changelog';
+export type ActiveTab = 'sheet' | 'charts' | 'changelog';
 
 /**
  * User security and Google account authentication profile.
@@ -227,6 +227,28 @@ export interface AdminUserRecord {
   lastLoginAt?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export type SuggestionCategory =
+  | 'Feature Idea'
+  | 'Improvement'
+  | 'UI / Design'
+  | 'Bug Report'
+  | 'Other';
+
+export type SuggestionStatus = 'new' | 'reviewed';
+
+export interface UserSuggestionRecord {
+  id: string;
+  senderUid: string;
+  senderEmail?: string;
+  replyEmail: string;
+  category: SuggestionCategory;
+  message: string;
+  appVersion?: string;
+  deviceInfo?: string;
+  status: SuggestionStatus;
+  createdAt?: string;
 }
 
 export interface TopToastItem {

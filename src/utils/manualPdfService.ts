@@ -198,10 +198,9 @@ export function downloadUserManualPdf(): {
         doc.text('PesoBudget', winX + 8, topY + 13.5);
 
         const navTabs = [
-          { label: 'Sheet', x: winX + 66, w: 34, active: true },
-          { label: 'Charts', x: winX + 104, w: 38, active: false },
-          { label: 'Summary', x: winX + 146, w: 46, active: false },
-          { label: 'Change Log', x: winX + 196, w: 54, active: false },
+          { label: 'Budget Sheet', x: winX + 66, w: 56, active: true },
+          { label: 'Summary & Graphs', x: winX + 126, w: 72, active: false },
+          { label: 'Change Log', x: winX + 202, w: 52, active: false },
         ];
         for (const t of navTabs) {
           doc.setFillColor(t.active ? 5 : 30, t.active ? 150 : 41, t.active ? 105 : 59);
@@ -939,7 +938,7 @@ export function downloadUserManualPdf(): {
       feature: 'Bottom Sheet Tabs',
       location: 'Below the table',
       explanation:
-        'Lets you switch between cutoff sheets in the selected fiscal year (carrying active copied cells cleanly across sheets) or jump straight to Summary & Graphs, Monthly Summary, and the Audit Change Log on both mobile and desktop.',
+        'Lets you switch between cutoff sheets in the selected fiscal year (carrying active copied cells cleanly across sheets) or jump straight to Summary & Graphs and the Audit Change Log on both mobile and desktop.',
     },
   ];
 
@@ -1130,10 +1129,10 @@ export function downloadUserManualPdf(): {
         'Creates a new month sheet by copying your active sheet or starting from Clean Default Template with optional Previous Balance and Deferred bill carryover.',
     },
     {
-      feature: 'Summary & Charts',
-      location: 'Top Bar -> Summary / Charts Tabs',
+      feature: 'Summary & Graphs',
+      location: 'Top Bar / Bottom Dock -> Summary & Graphs',
       explanation:
-        'Visualizes cash versus digital distribution, monthly Salary vs Expenses bars, and strictly separated Pag-IBIG MP2 (Locked), GoTyme (Withdrawable), and Ending Balance metrics.',
+        'Displays 7 swipeable analytics cards with clickable Deferred Items rollover alerts, print-ready output via Import / Export / Print, and strictly separated Pag-IBIG MP2 (Locked), GoTyme (Withdrawable), and Ending Balance metrics.',
     },
     {
       feature: 'Audit Change Log & Dialogs',
@@ -1194,6 +1193,12 @@ export function downloadUserManualPdf(): {
       location: 'Settings -> Export Project',
       explanation:
         'Downloads a ready-to-build Gradle ZIP bundle you can open in Android Studio to compile an offline APK.',
+    },
+    {
+      feature: 'Recommendations & Suggestions',
+      location: 'Settings -> Recommendations & Suggestions',
+      explanation:
+        'Lets you email feature ideas, UI feedback, or bug reports to archiejp21@gmail.com with your required reply email address so the developer can respond directly.',
     },
     {
       feature: 'Download Manual (PDF)',
@@ -1320,11 +1325,12 @@ export function downloadUserManualPdf(): {
     '- Keep your expense rows updated and use the centered Remarks Filter bar or Settle Unset shortcut to verify every obligation before cutoff while Total, Salary, and Balance comparison remarks update automatically.',
     '- Select any cell or range (Shift+Click, Shift+Arrows, or the top-right Range icon), click Copy (Ctrl+C / Cmd+C), switch to any sheet tab, select a target cell, and click Paste (Ctrl+V / Cmd+V); Paste automatically grays out once pasting completes.',
     '- Use the Undo/Redo arrows in the table title bar or press Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z on Mac) to revert or reapply changes, alongside Arrow keys, Tab, and Enter/F2 for fast keyboard entry.',
-    '- On phones and tablets, use the bottom sheet dock to jump between monthly cutoffs, Summary & Graphs, Monthly Summary, and Change Log; Android Back gestures cleanly dismiss open popups and iPhone safe-area padding keeps bars clear of the home indicator.',
+    '- On phones and tablets, use the bottom sheet dock to jump between monthly cutoffs, Summary & Graphs, and Change Log; Android Back gestures cleanly dismiss open popups and iPhone safe-area padding keeps bars clear of the home indicator.',
     '- Rename any payment or savings row inline under PAYMENTS and PesoBudget updates that label across Summary, Charts, and Reports automatically.',
     '- When working offline on the public link, edits stay safely queued locally; upon reconnection, choose Upload & Sync Now so your offline edits replace older cloud data.',
     '- Signing in with Google automatically emails a 6-digit verification code via your granted Gmail send permission (or uses a verified OAuth confirmation fallback); sync alerts appear cleanly at the top of the screen.',
     '- Sign in with Google and verify the 6-digit Gmail code to set a Portable Password Lock before using Import, Export, Print, Folder Sync, or Restore.',
+    '- Share improvement ideas or bug reports anytime via Settings -> Recommendations & Suggestions—enter your reply email address so the developer can respond directly.',
     '- When new updates are published on the public web link, read the automatic changelog popup and click OK to confirm or refresh cleanly.',
   ];
 

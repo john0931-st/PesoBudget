@@ -2,7 +2,7 @@
  * @file FeatureCoachTutorial.tsx
  * @description Modern interactive spotlight coach-mark tutorial with a directional arrow
  * pointing directly at live spreadsheet cells, summary cards, charts, and change log controls.
- * Covers Budget Sheet, Summary & Graphs, Monthly Summary, and Change Log views step by step.
+ * Covers Budget Sheet, Summary & Graphs, and Change Log views step by step.
  */
 
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -29,12 +29,7 @@ export type CoachScopeKey =
   | 'charts:3'
   | 'charts:4'
   | 'charts:5'
-  | 'charts:6'
-  | 'summary:0'
-  | 'summary:1'
-  | 'summary:2'
-  | 'summary:3'
-  | 'summary:4';
+  | 'charts:6';
 
 export interface CoachStep {
   id: string;
@@ -120,24 +115,13 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Budget Sheet',
       title: 'Cutoff Tabs, Cross-Sheet Paste, Summary & Log',
       whatItDoes:
-        'Switches between monthly sheets (while keeping copied cells ready to paste) and gives instant mobile and desktop access to Summary & Graphs, Monthly Summary, and Change Log.',
+        'Switches between monthly sheets (while keeping copied cells ready to paste) and gives instant mobile and desktop access to Summary & Graphs and Change Log.',
       whatYouCanDo:
-        `Copy cells on one sheet, tap another sheet tab here, select a destination cell, and click the top-right Paste icon (${PLATFORM_SHORTCUTS.paste}). Open Summary & Graphs, Monthly Summary, or Change Log anytime for their own guides.`,
+        `Copy cells on one sheet, tap another sheet tab here, select a destination cell, and click the top-right Paste icon (${PLATFORM_SHORTCUTS.paste}). Open Summary & Graphs or Change Log anytime for their own guides.`,
       preferredPlacement: 'top',
     },
   ],
   'charts:0': [
-    {
-      id: 'charts-view-mode',
-      targetId: 'coach-charts-view-toggle',
-      viewLabel: 'Summary & Graphs · Page 1',
-      title: 'Carousel Cards vs Full Report',
-      whatItDoes:
-        'Switches between interactive swipeable analytics cards and a printable multi-page report.',
-      whatYouCanDo:
-        'Stay on Card Carousel to explore charts one page at a time, or switch to Full 7-Page Report to inspect or print everything at once.',
-      preferredPlacement: 'bottom',
-    },
     {
       id: 'charts-pager-dots',
       targetId: 'coach-charts-carousel-dots',
@@ -236,11 +220,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'charts-p3-settlement',
       targetId: 'coach-charts-p3-settlement',
       viewLabel: 'Summary & Graphs · Page 4',
-      title: 'Settled vs Deferred Progress',
+      title: 'Settled vs Deferred Progress & Rollover List',
       whatItDoes:
-        'Tracks how much of your monthly billing is already marked Settled versus carried over as Deferred.',
+        'Tracks how much of your monthly billing is already Settled versus Deferred, and lists every item marked "Move to Next Payroll".',
       whatYouCanDo:
-        'Return to your Budget Sheet Remarks column anytime to settle remaining bills and raise this meter to 100%.',
+        'Tap any Deferred item in the list below the progress boxes to jump straight to its sheet and settle or adjust it.',
       preferredPlacement: 'top',
     },
   ],
@@ -316,126 +300,6 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       preferredPlacement: 'top',
     },
   ],
-  'summary:0': [
-    {
-      id: 'summary-adjust-salary',
-      targetId: 'coach-summary-adjust-salary',
-      viewLabel: 'Monthly Summary · Page 1',
-      title: 'Adjust Payroll Without Leaving Summary',
-      whatItDoes:
-        'Opens the Salary Breakdown dialog directly from the reconciled summary screen.',
-      whatYouCanDo:
-        'Tap Adjust Salary anytime to update base pay or previous balance and watch your net surplus update live.',
-      preferredPlacement: 'bottom',
-    },
-    {
-      id: 'summary-carousel-dots',
-      targetId: 'coach-summary-carousel-dots',
-      viewLabel: 'Monthly Summary · Page 1',
-      title: '5 Reconciled Summary Views',
-      whatItDoes:
-        'Steps through Obligations & Surplus, 15-Day Cutoff Comparison, Cash Outflows, Deferred Bills, and Monthly Progression.',
-      whatYouCanDo:
-        'Swipe left or right across the card—or tap any dot—to explore each page and get step-by-step guidance there too.',
-      preferredPlacement: 'bottom',
-    },
-    {
-      id: 'summary-ledger-card',
-      targetId: 'coach-summary-ledger-card',
-      viewLabel: 'Monthly Summary · Page 1',
-      title: 'Zero-Variance Reconciled Ledger',
-      whatItDoes:
-        'Reconciles gross payroll against regular household bills, online shopping, locked MP2, and withdrawable savings.',
-      whatYouCanDo:
-        'Review your exact Ending Liquid Balance and verify every cutoff sheet reconciles cleanly with zero double-counting.',
-      preferredPlacement: 'top',
-    },
-  ],
-  'summary:1': [
-    {
-      id: 'summary-p1-cutoffs',
-      targetId: 'coach-summary-p1-cutoffs',
-      viewLabel: 'Monthly Summary · Page 2',
-      title: '15th Kinsenas vs 30th Katapusan Ledger',
-      whatItDoes:
-        'Shows how each half-month sheet contributes separately to your payroll, obligations, locked MP2, and ending balance.',
-      whatYouCanDo:
-        'Tap either cutoff card to jump directly into that sheet if you need to adjust a bill or remark.',
-      preferredPlacement: 'bottom',
-    },
-    {
-      id: 'summary-p1-total',
-      targetId: 'coach-summary-p1-total',
-      viewLabel: 'Monthly Summary · Page 2',
-      title: 'Consolidated Full-Month Total',
-      whatItDoes:
-        'Deduplicates carryover cash so your full-month salary, bills, and ending liquidity stay accurate.',
-      whatYouCanDo:
-        'Compare individual cutoffs on the left with your true combined month surplus on the right.',
-      preferredPlacement: 'top',
-    },
-  ],
-  'summary:2': [
-    {
-      id: 'summary-p2-cards',
-      targetId: 'coach-summary-p2-cards',
-      viewLabel: 'Monthly Summary · Page 3',
-      title: 'Expense Channel Breakdown',
-      whatItDoes:
-        'Breaks obligations down into regular household & utility bills, online orders, and combined total outflow.',
-      whatYouCanDo:
-        'Use these figures on payday so you keep regular bills and online shopping orders funded.',
-      preferredPlacement: 'bottom',
-    },
-    {
-      id: 'summary-p2-clarity',
-      targetId: 'coach-summary-p2-clarity',
-      viewLabel: 'Monthly Summary · Page 3',
-      title: 'Channel Clarity Guarantee',
-      whatItDoes:
-        'Explains how regular bills and online shopping rows like Lazada sum cleanly into Total without double-counting.',
-      whatYouCanDo:
-        'Rename any expense or savings label in your Budget Sheet and this reconciliation note adapts automatically.',
-      preferredPlacement: 'top',
-    },
-  ],
-  'summary:3': [
-    {
-      id: 'summary-p3-deferred',
-      targetId: 'coach-summary-p3-deferred',
-      viewLabel: 'Monthly Summary · Page 4',
-      title: 'Deferred Bills Rollover Queue',
-      whatItDoes:
-        'Lists every bill marked "Move to Next Payroll" in your Budget Sheet, or confirms when all obligations are settled.',
-      whatYouCanDo:
-        'Any deferred items shown here automatically pre-populate when you create your next clean monthly or Kinsenas sheet.',
-      preferredPlacement: 'bottom',
-    },
-  ],
-  'summary:4': [
-    {
-      id: 'summary-history-cashflow',
-      targetId: 'coach-history-cashflow',
-      viewLabel: 'Monthly Summary · Page 5',
-      title: 'Yearly Salary vs Expenses Trend',
-      whatItDoes:
-        'Displays all recorded months for the active year so you can compare income versus spending at a glance.',
-      whatYouCanDo:
-        'Hover bars for exact monthly amounts or tap any recorded month bar to open that sheet.',
-      preferredPlacement: 'bottom',
-    },
-    {
-      id: 'summary-history-savings',
-      targetId: 'coach-history-savings',
-      viewLabel: 'Monthly Summary · Page 5',
-      title: 'Yearly Locked vs Liquid Savings Growth',
-      whatItDoes:
-        'Visualizes monthly MP2 lock-ins next to withdrawable GoTyme additions across January to December.',
-      whatYouCanDo:
-        'Tap any month bar to review or update that cutoff’s savings allocation.',
-      preferredPlacement: 'top',
-    },
-  ],
   changelog: [
     {
       id: 'changelog-stats',
@@ -501,14 +365,12 @@ export function markCoachScopeCompleted(scope: CoachScopeKey): void {
 }
 
 export function hasCompletedTabCoachTutorial(tab: ActiveTab): boolean {
-  const scope: CoachScopeKey =
-    tab === 'charts' ? 'charts:0' : tab === 'summary' ? 'summary:0' : tab;
+  const scope: CoachScopeKey = tab === 'charts' ? 'charts:0' : tab;
   return hasCompletedCoachScope(scope);
 }
 
 export function markTabCoachTutorialCompleted(tab: ActiveTab): void {
-  const scope: CoachScopeKey =
-    tab === 'charts' ? 'charts:0' : tab === 'summary' ? 'summary:0' : tab;
+  const scope: CoachScopeKey = tab === 'charts' ? 'charts:0' : tab;
   markCoachScopeCompleted(scope);
 }
 

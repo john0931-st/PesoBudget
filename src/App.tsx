@@ -56,7 +56,6 @@ import { TopNav, SaveSyncActivity } from './components/TopNav';
 import { BudgetTable } from './components/BudgetTable';
 import { MonthSheetTabs } from './components/MonthSheetTabs';
 import { DataVisualization } from './components/DataVisualization';
-import { MonthlySummary } from './components/MonthlySummary';
 import { CellNotePopover } from './components/CellNotePopover';
 import { SalaryConfigModal } from './components/SalaryConfigModal';
 import { NewMonthModal } from './components/NewMonthModal';
@@ -338,8 +337,6 @@ export default function App() {
   const [isCoachTutorialOpen, setIsCoachTutorialOpen] = useState(false);
   const [coachReplayTick, setCoachReplayTick] = useState(0);
   const [chartsCardIndex, setChartsCardIndex] = useState(0);
-  const [chartsViewMode, setChartsViewMode] = useState<'cards' | 'full_report'>('cards');
-  const [summaryCardIndex, setSummaryCardIndex] = useState(0);
   const [securityProfile, setSecurityProfile] = useState<UserSecurityProfile>(() => getSecurityProfile());
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
@@ -928,13 +925,10 @@ export default function App() {
   const activeCoachScopeKey: CoachScopeKey | null = useMemo(() => {
     if (activeTab === 'sheet') return 'sheet';
     if (activeTab === 'charts') {
-      return chartsViewMode === 'cards' ? (`charts:${chartsCardIndex}` as CoachScopeKey) : null;
-    }
-    if (activeTab === 'summary') {
-      return `summary:${summaryCardIndex}` as CoachScopeKey;
+      return `charts:${chartsCardIndex}` as CoachScopeKey;
     }
     return 'changelog';
-  }, [activeTab, chartsCardIndex, chartsViewMode, summaryCardIndex]);
+  }, [activeTab, chartsCardIndex]);
 
   // Step-by-step spotlight cell & view coach tutorial for new users (triggers per tab & per swiped summary/chart page)
   useEffect(() => {
@@ -3502,7 +3496,6 @@ export default function App() {
                   allMonths={displayedMonthsForTabs}
                   onSelectMonth={handleSelectMonth}
                   onCardChange={setChartsCardIndex}
-                  onViewModeChange={setChartsViewMode}
                 />
               ) : (
                 <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl text-center shadow-2xs space-y-4">
@@ -3531,46 +3524,7 @@ export default function App() {
             </div>
           )}
 
-          {/* Tab 3: Monthly Budget Summary */}
-          {activeTab === 'summary' && (
-            <div className="flex-1 min-h-0 flex flex-col">
-              {hasDataForSelectedYear && currentMonth ? (
-                <MonthlySummary
-                  key={`summary_${coachReplayTick}`}
-                  monthData={currentMonth}
-                  allMonths={displayedMonthsForTabs}
-                  onOpenSalaryModal={() => setIsSalaryModalOpen(true)}
-                  onSelectMonth={handleSelectMonth}
-                  onCardChange={setSummaryCardIndex}
-                />
-              ) : (
-                <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl text-center shadow-2xs space-y-4">
-                  <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center text-rose-600 dark:text-rose-400 shadow-inner">
-                    <AlertCircle className="w-8 h-8" />
-                  </div>
-                  <div className="max-w-md lg:max-w-lg space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 text-[11px] lg:text-xs font-mono font-bold">
-                      <span>YEAR {selectedYear}</span>
-                    </div>
-                    <h2 className="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">No Data Found</h2>
-                    <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                      No budget summary data available for Year {selectedYear}.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsNewMonthModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs lg:text-sm font-bold rounded-lg shadow-xs cursor-pointer transition-colors"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Create First Sheet for {selectedYear}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Tab 4: Audit Change Log Sheet */}
+          {/* Tab 3: Audit Change Log Sheet */}
           {activeTab === 'changelog' && (
             <div className="flex-1 min-h-0 flex flex-col">
               <ChangeLogSheet
@@ -3594,8 +3548,6 @@ export default function App() {
             onDeleteMonth={handleDeleteMonth}
             onOpenSummarySheet={() => setActiveTab('charts')}
             isSummaryActive={activeTab === 'charts'}
-            onOpenMonthlySummary={() => setActiveTab('summary')}
-            isMonthlySummaryActive={activeTab === 'summary'}
             onOpenChangeLog={() => setActiveTab('changelog')}
             isChangeLogActive={activeTab === 'changelog'}
             isTableActive={activeTab === 'sheet'}
@@ -3700,8 +3652,6 @@ export default function App() {
         onReplayCellTips={() => {
           resetAllTabCoachTutorials();
           setChartsCardIndex(0);
-          setChartsViewMode('cards');
-          setSummaryCardIndex(0);
           setActiveCell(null);
           setCoachReplayTick((prev) => prev + 1);
           setIsCoachTutorialOpen(true);

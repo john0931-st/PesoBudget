@@ -271,5 +271,117 @@ service cloud.firestore {
         allow delete: if isValidId(userId) && isValidId(backupId) && isOwner(userId) && isNotBlocked(userId);
       }
     }
+
+    // Validation helper for /suggestions/{suggestionId}
+    function isValidSuggestion(data, suggestionId) {
+      return data.keys().hasAll([
+          'id',
+          'senderUid',
+          'replyEmail',
+          'category',
+          'message',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'senderUid',
+          'senderEmail',
+          'replyEmail',
+          'category',
+          'message',
+          'appVersion',
+          'deviceInfo',
+          'status',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == suggestionId
+        && data.id.size() <= 80
+        && isValidId(data.id)
+        && data.senderUid is string
+        && data.senderUid == request.auth.uid
+        && isValidId(data.senderUid)
+        && (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 254))
+        && data.replyEmail is string
+        && data.replyEmail.size() >= 3
+        && data.replyEmail.size() <= 254
+        && data.replyEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.category in ['Feature Idea', 'Improvement', 'UI / Design', 'Bug Report', 'Other']
+        && data.message is string
+        && data.message.size() >= 5
+        && data.message.size() <= 2000
+        && (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 32))
+        && (!('deviceInfo' in data) || (data.deviceInfo is string && data.deviceInfo.size() <= 120))
+        && data.status in ['new', 'reviewed']
+        && data.createdAt is timestamp;
+    }
+
+    // Validation helper allowing admin status updates without failing senderUid equality against admin's own uid
+    function isValidSuggestionAdminUpdate(data, suggestionId) {
+      return data.keys().hasAll([
+          'id',
+          'senderUid',
+          'replyEmail',
+          'category',
+          'message',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'senderUid',
+          'senderEmail',
+          'replyEmail',
+          'category',
+          'message',
+          'appVersion',
+          'deviceInfo',
+          'status',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == suggestionId
+        && data.id.size() <= 80
+        && isValidId(data.id)
+        && data.senderUid is string
+        && isValidId(data.senderUid)
+        && (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 254))
+        && data.replyEmail is string
+        && data.replyEmail.size() >= 3
+        && data.replyEmail.size() <= 254
+        && data.replyEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.category in ['Feature Idea', 'Improvement', 'UI / Design', 'Bug Report', 'Other']
+        && data.message is string
+        && data.message.size() >= 5
+        && data.message.size() <= 2000
+        && (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 32))
+        && (!('deviceInfo' in data) || (data.deviceInfo is string && data.deviceInfo.size() <= 120))
+        && data.status in ['new', 'reviewed']
+        && data.createdAt is timestamp;
+    }
+
+    // User Recommendations & Improvement Suggestions
+    match /suggestions/{suggestionId} {
+      allow get: if isValidId(suggestionId) && (isAdmin() || (isSignedIn() && existing().senderUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.senderUid == request.auth.uid);
+      allow create: if isValidId(suggestionId)
+        && isSignedIn()
+        && isNotBlocked(request.auth.uid)
+        && isValidSuggestion(incoming(), suggestionId)
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(suggestionId)
+        && isAdmin()
+        && isValidSuggestionAdminUpdate(incoming(), suggestionId)
+        && incoming().id == existing().id
+        && incoming().senderUid == existing().senderUid
+        && incoming().replyEmail == existing().replyEmail
+        && incoming().category == existing().category
+        && incoming().message == existing().message
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(suggestionId) && isAdmin();
+    }
   }
 }

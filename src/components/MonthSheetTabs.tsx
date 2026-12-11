@@ -26,7 +26,6 @@ import {
   Check,
   AlertTriangle,
   BarChart3,
-  FileSpreadsheet,
   History,
 } from 'lucide-react';
 
@@ -40,8 +39,6 @@ interface MonthSheetTabsProps {
   onDeleteMonth: (monthId: string) => void;
   onOpenSummarySheet?: () => void;
   isSummaryActive?: boolean;
-  onOpenMonthlySummary?: () => void;
-  isMonthlySummaryActive?: boolean;
   onOpenChangeLog?: () => void;
   isChangeLogActive?: boolean;
   isTableActive?: boolean;
@@ -57,8 +54,6 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
   onDeleteMonth,
   onOpenSummarySheet,
   isSummaryActive,
-  onOpenMonthlySummary,
-  isMonthlySummaryActive,
   onOpenChangeLog,
   isChangeLogActive,
   isTableActive = true,
@@ -67,7 +62,6 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
   const popupRef = useRef<HTMLDivElement>(null);
   const monthTabRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const summaryTabRef = useRef<HTMLDivElement>(null);
-  const monthlySummaryTabRef = useRef<HTMLDivElement>(null);
   const changeLogTabRef = useRef<HTMLDivElement>(null);
 
   // Active popup target month ID
@@ -122,13 +116,11 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
 
     const targetEl = isSummaryActive
       ? summaryTabRef.current
-      : isMonthlySummaryActive
-        ? monthlySummaryTabRef.current
-        : isChangeLogActive
-          ? changeLogTabRef.current
-          : isTableActive && activeMonthId
-            ? monthTabRefs.current[activeMonthId] || null
-            : null;
+      : isChangeLogActive
+        ? changeLogTabRef.current
+        : isTableActive && activeMonthId
+          ? monthTabRefs.current[activeMonthId] || null
+          : null;
 
     if (!targetEl) return;
 
@@ -147,7 +139,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
         behavior: 'smooth',
       });
     }
-  }, [activeMonthId, isSummaryActive, isMonthlySummaryActive, isChangeLogActive, isTableActive]);
+  }, [activeMonthId, isSummaryActive, isChangeLogActive, isTableActive]);
 
   const monthList = Object.values(months);
   const targetMonth = menuTargetMonthId ? months[menuTargetMonthId] : null;
@@ -444,23 +436,6 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
               <BarChart3 className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap">Summary & Graphs</span>
             </div>
-
-            {/* Dedicated Monthly Summary Tab */}
-            {onOpenMonthlySummary && (
-              <div
-                ref={monthlySummaryTabRef}
-                onClick={onOpenMonthlySummary}
-                className={`group flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] lg:text-sm transition-all shrink-0 cursor-pointer border ${
-                  isMonthlySummaryActive
-                    ? 'bg-teal-700 dark:bg-teal-600 text-white font-bold border-teal-700 dark:border-teal-500 shadow-xs'
-                    : 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/60 font-semibold border-teal-200/80 dark:border-teal-800'
-                }`}
-                title="Open Monthly Summary"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                <span className="whitespace-nowrap">Monthly Summary</span>
-              </div>
-            )}
 
             {/* Dedicated Change Log Sheet Tab */}
             <div

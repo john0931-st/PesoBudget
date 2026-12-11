@@ -9,12 +9,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GoogleAuthProvider, reauthenticateWithPopup, type User } from 'firebase/auth';
 import { auth, googleProvider, setGoogleOAuthAccessToken } from '../firebase';
-import { MonthData, CloudBackupRecord, UserSecurityProfile, TopToastItem } from '../types/budget';
+import {
+  MonthData,
+  CloudBackupRecord,
+  SuggestionCategory,
+  UserSecurityProfile,
+  TopToastItem,
+} from '../types/budget';
 import {
   getCloudBackups,
   saveSecurityProfile,
 } from '../services/securityService';
 import {
+  ADMIN_EMAIL,
   beginGoogleSignInPopup,
   completeGoogleSignInWithOtp,
   createFirebaseBackupSnapshot,
@@ -23,6 +30,7 @@ import {
   requestGmailVerificationOtp,
   setOtpChallengeActive,
   signOutFirebase,
+  submitUserSuggestion,
   syncAllMonthsToFirestore,
   verifyGmailOtpCode,
 } from '../services/firebaseSyncService';
@@ -84,6 +92,9 @@ import {
   BookOpen,
   MailCheck,
   Compass,
+  MessageSquarePlus,
+  Send,
+  Mail,
 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -186,7 +197,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     message: string;
     detail?: string;
   } | null>(null);
+  const [suggestionReplyEmail, setSuggestionReplyEmail] = useState(
+    () => securityProfile.email?.trim() || ''
+  );
+  const [suggestionCategory, setSuggestionCategory] =
+    useState<SuggestionCategory>('Feature Idea');
+  const [suggestionMessage, setSuggestionMessage] = useState('');
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+  const [suggestionSentState, setSuggestionSentState] = useState<{
+    summary: string;
+    mailtoHref: string;
+    emailedDirectly: boolean;
+  } | null>(null);
+  const [isSendingSuggestion, setIsSendingSuggestion] = useState(false);
   const sheetsFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isOpen && securityProfile.email?.trim() && !suggestionReplyEmail.trim()) {
+      setSuggestionReplyEmail(securityProfile.email.trim());
+    }
+  }, [isOpen, securityProfile.email, suggestionReplyEmail]);
 
   // Load real Firestore backup snapshots when modal opens while signed in and online
   useEffect(() => {
@@ -1348,6 +1378,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const handleSubmitSuggestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = suggestionReplyEmail.trim();
+    const cleanMsg = suggestionMessage.trim();
+
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setSuggestionError('Please enter your valid email address so I can reply to you.');
+      return;
+    }
+    if (cleanMsg.length < 5) {
+      setSuggestionError('Please enter at least 5 characters for your recommendation or suggestion.');
+      return;
+    }
+
+    setIsSendingSuggestion(true);
+    setSuggestionError(null);
+    try {
+      const platform = getPlatformInfo();
+      const result = await submitUserSuggestion({
+        replyEmail: cleanEmail,
+        category: suggestionCategory,
+        message: cleanMsg,
+        appVersion: getCurrentManualVersion(),
+        deviceInfo: `${platform.os.toUpperCase()} · ${platform.isMobileOS ? 'Mobile' : 'Desktop'}`,
+      });
+
+      if (result.emailedDirectly) {
+        const msg = `Sent directly to ${ADMIN_EMAIL}! Replies will go to ${cleanEmail}.`;
+        setSuggestionSentState({
+          summary: msg,
+          mailtoHref: result.mailtoHref,
+          emailedDirectly: true,
+        });
+        setSuggestionMessage('');
+        onEmitToast?.({
+          type: 'success',
+          title: 'Suggestion Sent',
+          message: msg,
+        });
+      } else {
+        // Trigger user's email app (mailto) cleanly so the suggestion reaches archiejp21@gmail.com
+        const link = document.createElement('a');
+        link.href = result.mailtoHref;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        const summary = result.savedToCloud
+          ? `Saved to developer inbox & prepared email draft to ${ADMIN_EMAIL} (Reply-To: ${cleanEmail}).`
+          : `Prepared email to ${ADMIN_EMAIL} with your reply address (${cleanEmail}). Tap Send in your email app (or click "Open Email App" below if it did not open).`;
+        setSuggestionSentState({
+          summary,
+          mailtoHref: result.mailtoHref,
+          emailedDirectly: false,
+        });
+        setSuggestionMessage('');
+        onEmitToast?.({
+          type: 'success',
+          title: result.savedToCloud ? 'Suggestion Submitted' : 'Email Draft Ready',
+          message: summary,
+        });
+      }
+    } catch (err) {
+      setSuggestionError(
+        err instanceof Error ? err.message : 'Unable to send suggestion right now.'
+      );
+    } finally {
+      setIsSendingSuggestion(false);
+    }
+  };
+
   return (
     <div className="pb-modal-backdrop z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
       <div
@@ -2269,6 +2371,126 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           )}
+
+          {/* 2F. Recommendations & Improvement Suggestions Box */}
+          <form
+            onSubmit={handleSubmitSuggestion}
+            className="border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/40 dark:bg-indigo-950/20 rounded-lg p-4 space-y-3"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-bold text-xs sm:text-sm lg:text-base">
+                <MessageSquarePlus className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span>Recommendations &amp; Suggestions</span>
+              </div>
+              <span className="text-[10.5px] lg:text-xs font-mono text-indigo-700 dark:text-indigo-300">
+                To: {ADMIN_EMAIL}
+              </span>
+            </div>
+            <p className="text-[11px] lg:text-xs text-slate-600 dark:text-slate-300 leading-snug">
+              Share your thoughts, feature requests, or bug reports to help improve PesoBudget. Your email is required so I can reply directly.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <label className="block text-[10.5px] lg:text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Your Email (Required for reply) <span className="text-rose-600">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    maxLength={254}
+                    value={suggestionReplyEmail}
+                    onChange={(e) => {
+                      setSuggestionReplyEmail(e.target.value);
+                      if (suggestionError) setSuggestionError(null);
+                    }}
+                    placeholder="you@example.com"
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs lg:text-sm border border-slate-300 dark:border-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10.5px] lg:text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Topic
+                </label>
+                <select
+                  value={suggestionCategory}
+                  onChange={(e) => setSuggestionCategory(e.target.value as SuggestionCategory)}
+                  className="w-full px-2.5 py-1.5 text-xs lg:text-sm border border-slate-300 dark:border-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                >
+                  <option value="Feature Idea">Feature Idea</option>
+                  <option value="Improvement">Improvement</option>
+                  <option value="UI / Design">UI / Design</option>
+                  <option value="Bug Report">Bug Report</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[10.5px] lg:text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Your Thoughts &amp; Ideas <span className="text-rose-600">*</span>
+                </label>
+                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                  {suggestionMessage.length}/2000
+                </span>
+              </div>
+              <textarea
+                required
+                rows={3}
+                maxLength={2000}
+                value={suggestionMessage}
+                onChange={(e) => {
+                  setSuggestionMessage(e.target.value);
+                  if (suggestionError) setSuggestionError(null);
+                  if (suggestionSentState) setSuggestionSentState(null);
+                }}
+                placeholder="Tell me what you like, what feels missing, or what you'd like improved..."
+                className="w-full px-2.5 py-2 text-xs lg:text-sm border border-slate-300 dark:border-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-y"
+              />
+            </div>
+
+            {suggestionError && (
+              <p className="text-[11px] lg:text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {suggestionError}
+              </p>
+            )}
+
+            {suggestionSentState && (
+              <div className="p-2.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] lg:text-xs text-emerald-900 dark:text-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="font-medium">{suggestionSentState.summary}</span>
+                {!suggestionSentState.emailedDirectly && (
+                  <a
+                    href={suggestionSentState.mailtoHref}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shrink-0 self-start sm:self-auto"
+                  >
+                    <Mail className="w-3 h-3" />
+                    <span>Open Email App</span>
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+              <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {isLoggedIn
+                  ? 'Submits to developer inbox & sends via Gmail / your email app.'
+                  : 'Opens your email app addressed to the developer with your reply email.'}
+              </span>
+              <button
+                type="submit"
+                disabled={isSendingSuggestion}
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-4 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs lg:text-sm rounded transition-colors shadow-xs cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5 shrink-0" />
+                <span>{isSendingSuggestion ? 'Sending...' : 'Send Suggestion'}</span>
+              </button>
+            </div>
+          </form>
 
           {/* 3. Backup History & Snapshots */}
           <div className="space-y-2.5 pt-1">

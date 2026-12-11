@@ -56,7 +56,7 @@ const TOUR_STEPS: TourStep[] = [
     highlights: [
       'Automatic formula flow: (SALARY - Total) - (MP2 + Withdrawable) = BALANCE',
       'Total, SALARY & BALANCE remarks auto-compare against your previous sheet (Starting / Higher / Lower / Same)',
-      'Access Summary & Graphs, Monthly Summary, and Change Log anytime from the top bar or the bottom sheet dock on phones & tablets',
+      'Access Summary & Graphs and Change Log anytime from the top bar or the bottom sheet dock on phones & tablets',
       'Dark mode enabled by default with instant Light/Dark toggle in the top bar',
     ],
     icon: Sparkles,
@@ -98,7 +98,7 @@ const TOUR_STEPS: TourStep[] = [
     description:
       'Every user manages money differently. Click any label under PAYMENTS (for example, renaming GoTyme to MariBank or Lazada to Shopee) to customize it.',
     highlights: [
-      'Monthly Summary cards update automatically to show your custom category name',
+      'Summary & Graphs cards, charts, and breakdowns update automatically to show your custom category name',
       'Charts, Historical Progression curves, Printable PDFs, and Excel exports all follow',
       'Even the top live KPI strip reflects your customized bank and balance names',
     ],
@@ -114,6 +114,7 @@ const TOUR_STEPS: TourStep[] = [
     highlights: [
       'When back online, you decide whether to upload your offline edits or discard them',
       'Signing in with Google in Settings sends a strict 6-digit verification code to Gmail',
+      'Send feedback anytime in Settings -> Recommendations & Suggestions (with your reply email so the developer can respond)',
       'Tailored ergonomics per device: Android Back gesture closes popups, iPhone blocks auto-zoom & respects notches, and desktop Chrome/Edge/Brave supports local data/ folder sync',
     ],
     icon: WifiOff,

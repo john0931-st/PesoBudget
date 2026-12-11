@@ -181,6 +181,73 @@
         }
       },
       "required": ["ownerUid", "id", "deviceInfo", "monthsCount", "data", "createdAt"]
+    },
+    "UserSuggestion": {
+      "title": "UserSuggestion",
+      "description": "User-submitted recommendation, feature request, or improvement suggestion sent to the developer with a required reply email.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique suggestion document identifier.",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the submitting user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Signed-in Google account email if available.",
+          "maxLength": 254
+        },
+        "replyEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Required email address where the developer can reply.",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Feature Idea", "Improvement", "UI / Design", "Bug Report", "Other"],
+          "description": "Suggestion category."
+        },
+        "message": {
+          "type": "string",
+          "description": "User's thoughts and improvement details.",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "Active app version string.",
+          "maxLength": 32
+        },
+        "deviceInfo": {
+          "type": "string",
+          "description": "OS/device summary where feedback was submitted.",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewed"],
+          "description": "Review status managed by developer admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when suggestion was submitted."
+        }
+      },
+      "required": ["id", "senderUid", "replyEmail", "category", "message", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -195,6 +262,10 @@
     "/users/{userId}/backups/{backupId}": {
       "schema": { "$ref": "#/entities/CloudBackup" },
       "description": "Timestamped cloud backup snapshots owned by the user."
+    },
+    "/suggestions/{suggestionId}": {
+      "schema": { "$ref": "#/entities/UserSuggestion" },
+      "description": "Recommendations and improvement suggestions submitted by users for the developer."
     }
   }
 }

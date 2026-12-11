@@ -74,16 +74,6 @@ export const TopNav: React.FC<TopNavProps> = ({
           Summary & Graphs
         </button>
         <button
-          onClick={() => onTabChange('summary')}
-          className={`pb-1 text-sm xl:text-base transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            activeTab === 'summary'
-              ? 'text-slate-900 dark:text-slate-100 font-bold border-b-2 border-slate-900 dark:border-emerald-400'
-              : 'hover:text-slate-900 dark:hover:text-slate-100'
-          }`}
-        >
-          Monthly Summary
-        </button>
-        <button
           onClick={() => onTabChange('changelog')}
           className={`pb-1 text-sm xl:text-base transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'changelog'
