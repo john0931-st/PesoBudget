@@ -1123,10 +1123,10 @@ export function downloadUserManualPdf(): {
         'Adapts table density, prevents iOS Safari auto-zoom and notch overlap, closes popups with Android Back gestures, prevents trackpad overscroll Back swipes, and matches Cmd/Ctrl shortcut labels without altering the design.',
     },
     {
-      feature: 'Add Sheet & Deferred Carryover',
-      location: 'Top Bar -> Add Sheet',
+      feature: 'Add Sheet & Clean Public Start',
+      location: 'First Launch Prompt / Top Bar -> Add Sheet',
       explanation:
-        'Creates a new month sheet by copying your active sheet or starting from Clean Default Template with optional Previous Balance and Deferred bill carryover.',
+        'Starts first-time public link users with zero preloaded sheets—prompting you to add your first sheet first (before the tour and tips) and supporting Clean Default Template with optional Previous Balance and Deferred bill carryover.',
     },
     {
       feature: 'Summary & Graphs',
@@ -1171,10 +1171,10 @@ export function downloadUserManualPdf(): {
         'Renders sync and authentication alerts in modern top-anchored toasts and provides Public Link Monitor diagnostics exclusively inside the Developer Admin Console.',
     },
     {
-      feature: 'Welcome Tour & Admin Console',
-      location: 'First Launch / Settings',
+      feature: 'Welcome Tour, Tips & Admin Console',
+      location: 'After First Sheet / Settings',
       explanation:
-        'Guides new users with an interactive 5-step onboarding tour and equips authorized developer administrators with user approval and block controls.',
+        'Launches the 5-step onboarding tour and interactive spotlight tips automatically after your first sheet is created (replayable anytime in Settings), alongside developer administrator controls.',
     },
     {
       feature: 'Portable HTML ZIP & Password Lock',
@@ -1260,8 +1260,8 @@ export function downloadUserManualPdf(): {
   const onboardingSteps = [
     [
       'Step 1',
-      'Create Your First Sheet',
-      'Click Add Sheet in the top bar, choose Clean Default Template, select your target year, and toggle Previous Balance or Deferred Bills carryover as needed.',
+      'Add Your First Sheet (Clean Start)',
+      'On the public link, no default sheet is preloaded—follow the initial prompt (or click Add Sheet) to create your first month or 15-day cutoff sheet first; the welcome tour and interactive cell tips begin right after.',
     ],
     [
       'Step 2',
@@ -1322,6 +1322,7 @@ export function downloadUserManualPdf(): {
   y += 14;
 
   const tips: string[] = [
+    '- On the public link, first-time users start with zero default sheets and are prompted to add their first sheet before the 5-step welcome tour and interactive spotlight tips run (replay both anytime in Settings).',
     '- Keep your expense rows updated and use the centered Remarks Filter bar or Settle Unset shortcut to verify every obligation before cutoff while Total, Salary, and Balance comparison remarks update automatically.',
     '- Select any cell or range (Shift+Click, Shift+Arrows, or the top-right Range icon), click Copy (Ctrl+C / Cmd+C), switch to any sheet tab, select a target cell, and click Paste (Ctrl+V / Cmd+V); Paste automatically grays out once pasting completes.',
     '- Use the Undo/Redo arrows in the table title bar or press Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z on Mac) to revert or reapply changes, alongside Arrow keys, Tab, and Enter/F2 for fast keyboard entry.',

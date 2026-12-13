@@ -27,6 +27,7 @@ interface NewMonthModalProps {
   availableYears?: number[];
   deferredCount?: number;
   deferredTotal?: number;
+  hasExistingSheets?: boolean;
   onConfirm: (
     monthName: string,
     shouldCopyCurrent: boolean,
@@ -56,10 +57,11 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
   availableYears = [2024, 2025, 2026, 2027, 2028],
   deferredCount = 0,
   deferredTotal = 0,
+  hasExistingSheets = true,
   onConfirm,
 }) => {
   useCurrency();
-  const [selectedMonth, setSelectedMonth] = useState('January');
+  const [selectedMonth, setSelectedMonth] = useState(() => MONTHS_LIST[new Date().getMonth()] || 'January');
   const [selectedYear, setSelectedYear] = useState<string>(String(initialYear || 2026));
   const [customYearInput, setCustomYearInput] = useState('');
   const [isCustomYear, setIsCustomYear] = useState(false);
@@ -86,16 +88,27 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
         setSelectedYear(String(initialYear));
         setIsCustomYear(false);
       }
-      setIncludePreviousBalance(true);
-      setCarryOverDeferred(deferredCount > 0);
+      if (!hasExistingSheets) {
+        setSelectedMonth(MONTHS_LIST[new Date().getMonth()] || 'January');
+        setCopyCurrent(false);
+        setIncludePreviousBalance(false);
+        setCarryOverDeferred(false);
+      } else {
+        setIncludePreviousBalance(true);
+        setCarryOverDeferred(deferredCount > 0);
+      }
       setManualSalaryKinsenas(
-        defaultBaseSalaryKinsenas > 0 ? defaultBaseSalaryKinsenas.toString() : ''
+        hasExistingSheets && defaultBaseSalaryKinsenas > 0
+          ? defaultBaseSalaryKinsenas.toString()
+          : ''
       );
       setManualSalaryMonthly(
-        defaultBaseSalaryMonthly > 0 ? defaultBaseSalaryMonthly.toString() : ''
+        hasExistingSheets && defaultBaseSalaryMonthly > 0
+          ? defaultBaseSalaryMonthly.toString()
+          : ''
       );
     }
-  }, [initialYear, isOpen, defaultBaseSalaryKinsenas, defaultBaseSalaryMonthly, deferredCount]);
+  }, [initialYear, isOpen, hasExistingSheets, defaultBaseSalaryKinsenas, defaultBaseSalaryMonthly, deferredCount]);
 
   if (!isOpen) return null;
 
@@ -153,8 +166,14 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
               <Calendar className="w-4 h-4 text-emerald-400" />
             </div>
             <div>
-              <h2 className="text-sm lg:text-base font-bold text-slate-900 dark:text-slate-100">Add New Budget Sheet</h2>
-              <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400">15-day cutoff sheet or full month cycle</p>
+              <h2 className="text-sm lg:text-base font-bold text-slate-900 dark:text-slate-100">
+                {hasExistingSheets ? 'Add New Budget Sheet' : 'Add Your First Budget Sheet'}
+              </h2>
+              <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400">
+                {hasExistingSheets
+                  ? '15-day cutoff sheet or full month cycle'
+                  : 'Create your first sheet — quick tour & tips will follow next'}
+              </p>
             </div>
           </div>
           <button
@@ -345,8 +364,8 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
                   </strong>.
                 </div>
 
-                {/* Previous Balance Option inside Clean Default Template */}
-                {!copyCurrent && (
+                {/* Previous Balance Option inside Clean Default Template (only when an earlier sheet exists) */}
+                {!copyCurrent && hasExistingSheets && (
                   <div
                     className="mt-2.5 pt-2.5 border-t border-emerald-200/80 dark:border-emerald-800/60 space-y-1.5"
                     onClick={(e) => e.stopPropagation()}
@@ -424,31 +443,33 @@ export const NewMonthModal: React.FC<NewMonthModalProps> = ({
               </div>
             </div>
 
-            {/* Option 2: Copy All from Current Month */}
-            <div
-              onClick={() => setCopyCurrent(true)}
-              className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${
-                copyCurrent
-                  ? 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-500 text-blue-950 dark:text-blue-100 shadow-2xs'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
-              }`}
-            >
-              <input
-                type="radio"
-                checked={copyCurrent}
-                onChange={() => setCopyCurrent(true)}
-                className="mt-0.5 accent-blue-600"
-              />
-              <div className="text-xs lg:text-sm flex-1">
-                <div className="font-bold flex items-center gap-1.5">
-                  <Copy className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
-                  <span>Copy All Values from {currentMonthName}</span>
-                </div>
-                <div className="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed text-[11px] lg:text-xs">
-                  Copies standard amounts and remarks from {currentMonthName}.
+            {/* Option 2: Copy All from Current Month (only when an earlier sheet exists) */}
+            {hasExistingSheets && (
+              <div
+                onClick={() => setCopyCurrent(true)}
+                className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${
+                  copyCurrent
+                    ? 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-500 text-blue-950 dark:text-blue-100 shadow-2xs'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  checked={copyCurrent}
+                  onChange={() => setCopyCurrent(true)}
+                  className="mt-0.5 accent-blue-600"
+                />
+                <div className="text-xs lg:text-sm flex-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <Copy className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+                    <span>Copy All Values from {currentMonthName}</span>
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed text-[11px] lg:text-xs">
+                    Copies standard amounts and remarks from {currentMonthName}.
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Salary & Previous Balance Preview Box */}

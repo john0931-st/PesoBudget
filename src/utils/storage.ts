@@ -667,9 +667,10 @@ export function loadSavedMonths(): Record<string, MonthData> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const initial = isSharedPublicDeployment()
-        ? createPairedBlankMonths()
-        : createPairedDefaultMonths();
+      if (isSharedPublicDeployment()) {
+        return {};
+      }
+      const initial = createPairedDefaultMonths();
       if (!isStorageLockedMissingKey()) {
         saveAllMonths(initial);
       }
@@ -680,9 +681,7 @@ export function loadSavedMonths(): Record<string, MonthData> {
 
     const decrypted = decryptStorageValueIfEncrypted(raw);
     if (decrypted.status === 'locked' || decrypted.status === 'error') {
-      return isSharedPublicDeployment()
-        ? createPairedBlankMonths()
-        : createPairedDefaultMonths();
+      return isSharedPublicDeployment() ? {} : createPairedDefaultMonths();
     }
 
     const SAMPLE_DATA_NOTE_PREFIXES = [
@@ -791,9 +790,7 @@ export function loadSavedMonths(): Record<string, MonthData> {
   } catch (err) {
     console.error('Failed to load saved months:', err);
   }
-  return isSharedPublicDeployment()
-    ? createPairedBlankMonths()
-    : createPairedDefaultMonths();
+  return isSharedPublicDeployment() ? {} : createPairedDefaultMonths();
 }
 
 export function saveAllMonths(months: Record<string, MonthData>): void {
@@ -816,9 +813,7 @@ export function getActiveMonthId(): string {
     // ignore
   }
   if (isSharedPublicDeployment()) {
-    const now = new Date();
-    const paddedMonth = String(now.getMonth() + 1).padStart(2, '0');
-    return `${now.getFullYear()}-${paddedMonth}-1`;
+    return '';
   }
   return '2026-10-1';
 }

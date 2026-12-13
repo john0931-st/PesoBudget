@@ -121,6 +121,7 @@ import {
   AlertCircle,
   Trash2,
   Globe,
+  Sparkles,
 } from 'lucide-react';
 
 const SEEN_RELEASE_BUILD_KEY = 'pesobudget_seen_build_id_v1';
@@ -333,6 +334,8 @@ export default function App() {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+  const [isFirstSheetPromptOpen, setIsFirstSheetPromptOpen] = useState(false);
+  const hasShownFirstSheetPromptRef = useRef(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [isCoachTutorialOpen, setIsCoachTutorialOpen] = useState(false);
   const [coachReplayTick, setCoachReplayTick] = useState(0);
@@ -375,17 +378,6 @@ export default function App() {
       timersMap.clear();
     };
   }, []);
-
-  // Show welcome tour automatically once for first-time users (after any release update notice is closed)
-  useEffect(() => {
-    if (updateNoticeState) return;
-    if (!hasCompletedOnboardingTour()) {
-      const timer = setTimeout(() => {
-        setIsTourOpen(true);
-      }, 650);
-      return () => clearTimeout(timer);
-    }
-  }, [updateNoticeState]);
 
   const [connectedDataFolder, setConnectedDataFolder] = useState<string | null>(null);
 
@@ -561,6 +553,10 @@ export default function App() {
     if (firstId && !restored[activeMonthId]) {
       setActiveMonthIdState(firstId);
       setActiveMonthId(firstId);
+      const restoredYear = restored[firstId]?.year || extractMonthKey(restored[firstId]).year;
+      if (restoredYear) {
+        setSelectedYear(restoredYear);
+      }
     }
   }, [activeMonthId]);
 
@@ -618,13 +614,16 @@ export default function App() {
     ? 'saving-local'
     : 'idle';
 
-  // Ensure current month exists or fallback
-  const currentMonth: MonthData =
-    months[activeMonthId] ||
-    Object.values(months)[0] ||
-    (isSharedPublicDeployment()
+  const hasAnySheets = useMemo(() => Object.keys(months).length > 0, [months]);
+  const fallbackEmptyMonth = useMemo<MonthData>(() => {
+    return isSharedPublicDeployment()
       ? Object.values(createPairedBlankMonths())[0]
-      : createDefaultMonth());
+      : createDefaultMonth();
+  }, []);
+
+  // Ensure current month exists or fallback (canvas guards rendering with hasDataForSelectedYear)
+  const currentMonth: MonthData =
+    months[activeMonthId] || Object.values(months)[0] || fallbackEmptyMonth;
 
   // Deferred bills in the active sheet eligible for carryover when creating a new cutoff sheet
   const deferredStats = useMemo(() => {
@@ -775,6 +774,7 @@ export default function App() {
       noteTarget ||
       isCoachTutorialOpen ||
       isTourOpen ||
+      isFirstSheetPromptOpen ||
       isAdminModalOpen ||
       isSyncModalOpen ||
       isSettingsModalOpen ||
@@ -796,6 +796,8 @@ export default function App() {
       setIsCoachTutorialOpen(false);
     } else if (isTourOpen) {
       setIsTourOpen(false);
+    } else if (isFirstSheetPromptOpen) {
+      setIsFirstSheetPromptOpen(false);
     } else if (isAdminModalOpen) {
       setIsAdminModalOpen(false);
     } else if (isSyncModalOpen) {
@@ -930,7 +932,80 @@ export default function App() {
     return 'changelog';
   }, [activeTab, chartsCardIndex]);
 
-  // Step-by-step spotlight cell & view coach tutorial for new users (triggers per tab & per swiped summary/chart page)
+  // 1. When no sheets exist yet (e.g. first-time user on public link), ask user to add their first sheet BEFORE tour & tips
+  useEffect(() => {
+    if (hasAnySheets) {
+      hasShownFirstSheetPromptRef.current = false;
+      setIsFirstSheetPromptOpen(false);
+      return;
+    }
+    if (!isAuthReady || isSyncingFirebase) return;
+    if (updateNoticeState) return;
+    if (hasShownFirstSheetPromptRef.current) return;
+    if (
+      isNewMonthModalOpen ||
+      isImportExportModalOpen ||
+      isSettingsModalOpen ||
+      isSyncModalOpen ||
+      isAdminModalOpen ||
+      isTourOpen ||
+      Boolean(actionModal)
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      hasShownFirstSheetPromptRef.current = true;
+      setIsFirstSheetPromptOpen(true);
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [
+    hasAnySheets,
+    isAuthReady,
+    isSyncingFirebase,
+    updateNoticeState,
+    isNewMonthModalOpen,
+    isImportExportModalOpen,
+    isSettingsModalOpen,
+    isSyncModalOpen,
+    isAdminModalOpen,
+    isTourOpen,
+    actionModal,
+  ]);
+
+  // 2. Show welcome tour automatically once for first-time users ONLY AFTER at least one sheet exists
+  useEffect(() => {
+    if (updateNoticeState) return;
+    if (!hasAnySheets) return;
+    if (
+      isFirstSheetPromptOpen ||
+      isNewMonthModalOpen ||
+      isImportExportModalOpen ||
+      isSettingsModalOpen ||
+      isSyncModalOpen ||
+      isAdminModalOpen ||
+      Boolean(actionModal)
+    ) {
+      return;
+    }
+    if (!hasCompletedOnboardingTour()) {
+      const timer = setTimeout(() => {
+        setIsTourOpen(true);
+      }, 450);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    updateNoticeState,
+    hasAnySheets,
+    isFirstSheetPromptOpen,
+    isNewMonthModalOpen,
+    isImportExportModalOpen,
+    isSettingsModalOpen,
+    isSyncModalOpen,
+    isAdminModalOpen,
+    actionModal,
+  ]);
+
+  // 3. Step-by-step spotlight cell & view coach tutorial for new users (runs after tour completes on an existing sheet)
   useEffect(() => {
     setIsCoachTutorialOpen(false);
 
@@ -940,6 +1015,7 @@ export default function App() {
 
     const anyBlockingModal =
       isTourOpen ||
+      isFirstSheetPromptOpen ||
       Boolean(updateNoticeState) ||
       isLoadingYear ||
       noDataPopupYear !== null ||
@@ -971,6 +1047,7 @@ export default function App() {
     activeCoachScopeKey,
     hasDataForSelectedYear,
     isTourOpen,
+    isFirstSheetPromptOpen,
     updateNoticeState,
     isLoadingYear,
     noDataPopupYear,
@@ -2604,13 +2681,15 @@ export default function App() {
         : getDefaultTableTitle(monthName, yr);
     let newMonth: MonthData;
 
-    // Carried over ending balance from previous month (or 0 when No Previous Balance is selected on Clean Default Template)
-    const carriedBalanceMonthly = currentMonth.rows['balance']?.monthly.value || 0;
-    const carriedBalanceKinsenas = currentMonth.rows['balance']?.cutoff15th.value || 0;
-    const effectiveCarriedMonthly = shouldCopyCurrent || includePreviousBalance ? carriedBalanceMonthly : 0;
-    const effectiveCarriedKinsenas = shouldCopyCurrent || includePreviousBalance ? carriedBalanceKinsenas : 0;
+    // Carried over ending balance from previous month (or 0 when starting fresh / No Previous Balance)
+    const carriedBalanceMonthly = hasAnySheets ? (currentMonth.rows['balance']?.monthly.value || 0) : 0;
+    const carriedBalanceKinsenas = hasAnySheets ? (currentMonth.rows['balance']?.cutoff15th.value || 0) : 0;
+    const effectiveCarriedMonthly =
+      hasAnySheets && (shouldCopyCurrent || includePreviousBalance) ? carriedBalanceMonthly : 0;
+    const effectiveCarriedKinsenas =
+      hasAnySheets && (shouldCopyCurrent || includePreviousBalance) ? carriedBalanceKinsenas : 0;
 
-    if (shouldCopyCurrent) {
+    if (shouldCopyCurrent && hasAnySheets) {
       newMonth = {
         ...JSON.parse(JSON.stringify(currentMonth)),
         id: newId,
@@ -2637,8 +2716,8 @@ export default function App() {
         monthName,
         effectiveCarriedMonthly,
         effectiveCarriedKinsenas,
-        manualSalaryMonthly ?? (currentMonth.salaryBreakdown.monthly.baseSalary || 0),
-        manualSalaryKinsenas ?? (currentMonth.salaryBreakdown.cutoff15th.baseSalary || 0)
+        manualSalaryMonthly ?? (hasAnySheets ? currentMonth.salaryBreakdown.monthly.baseSalary || 0 : 0),
+        manualSalaryKinsenas ?? (hasAnySheets ? currentMonth.salaryBreakdown.cutoff15th.baseSalary || 0 : 0)
       );
       newMonth.year = yr;
       newMonth.sheetTitle = resolvedTableTitle;
@@ -2867,11 +2946,20 @@ export default function App() {
     newActiveMonthId?: string
   ) => {
     persistMonths(updatedMonths);
-    if (newActiveMonthId && updatedMonths[newActiveMonthId]) {
-      handleSelectMonth(newActiveMonthId);
-    } else {
-      const firstKey = Object.keys(updatedMonths)[0];
-      if (firstKey) handleSelectMonth(firstKey);
+    const targetKey =
+      newActiveMonthId && updatedMonths[newActiveMonthId]
+        ? newActiveMonthId
+        : Object.keys(updatedMonths)[0];
+    if (targetKey && updatedMonths[targetKey]) {
+      const targetYear =
+        updatedMonths[targetKey].year || extractMonthKey(updatedMonths[targetKey]).year;
+      if (targetYear) {
+        if (!managedYears.includes(targetYear)) {
+          saveManagedYears([...managedYears, targetYear]);
+        }
+        setSelectedYear(targetYear);
+      }
+      handleSelectMonth(targetKey);
     }
   };
 
@@ -3462,16 +3550,36 @@ export default function App() {
               </div>
             ) : (
               <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl text-center shadow-2xs space-y-4">
-                <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center text-rose-600 dark:text-rose-400 shadow-inner">
-                  <AlertCircle className="w-8 h-8" />
+                <div
+                  className={`w-16 h-16 rounded-2xl border flex items-center justify-center shadow-inner ${
+                    !hasAnySheets
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {!hasAnySheets ? (
+                    <FileSpreadsheet className="w-8 h-8" />
+                  ) : (
+                    <AlertCircle className="w-8 h-8" />
+                  )}
                 </div>
                 <div className="max-w-md lg:max-w-lg space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 text-[11px] lg:text-xs font-mono font-bold">
-                    <span>YEAR {selectedYear}</span>
+                  <div
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] lg:text-xs font-mono font-bold ${
+                      !hasAnySheets
+                        ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                    }`}
+                  >
+                    <span>{!hasAnySheets ? 'CLEAN START' : `YEAR ${selectedYear}`}</span>
                   </div>
-                  <h2 className="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">No Data Found</h2>
+                  <h2 className="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                    {!hasAnySheets ? 'Start Your Budget Workspace' : 'No Data Found'}
+                  </h2>
                   <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    There are no budget sheets or financial records found for Year {selectedYear}.
+                    {!hasAnySheets
+                      ? `No default sheet is preloaded. Add your first budget sheet for ${selectedYear} to begin—the quick tour and interactive tips will start right after.`
+                      : `There are no budget sheets or financial records found for Year ${selectedYear}.`}
                   </p>
                 </div>
                 <button
@@ -3480,7 +3588,7 @@ export default function App() {
                   className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs lg:text-sm font-bold rounded-lg shadow-xs cursor-pointer transition-colors"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Create First Sheet for {selectedYear}</span>
+                  <span>{!hasAnySheets ? 'Add Your First Sheet' : `Create First Sheet for ${selectedYear}`}</span>
                 </button>
               </div>
             )
@@ -3499,16 +3607,36 @@ export default function App() {
                 />
               ) : (
                 <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center p-6 sm:p-8 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl text-center shadow-2xs space-y-4">
-                  <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center text-rose-600 dark:text-rose-400 shadow-inner">
-                    <AlertCircle className="w-8 h-8" />
+                  <div
+                    className={`w-16 h-16 rounded-2xl border flex items-center justify-center shadow-inner ${
+                      !hasAnySheets
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'
+                    }`}
+                  >
+                    {!hasAnySheets ? (
+                      <FileSpreadsheet className="w-8 h-8" />
+                    ) : (
+                      <AlertCircle className="w-8 h-8" />
+                    )}
                   </div>
                   <div className="max-w-md lg:max-w-lg space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 text-[11px] lg:text-xs font-mono font-bold">
-                      <span>YEAR {selectedYear}</span>
+                    <div
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] lg:text-xs font-mono font-bold ${
+                        !hasAnySheets
+                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                      }`}
+                    >
+                      <span>{!hasAnySheets ? 'CLEAN START' : `YEAR ${selectedYear}`}</span>
                     </div>
-                    <h2 className="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">No Data Found</h2>
+                    <h2 className="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                      {!hasAnySheets ? 'Add a Sheet to View Summary & Graphs' : 'No Data Found'}
+                    </h2>
                     <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                      There are no summary charts or analytics to display because no sheets exist for Year {selectedYear}.
+                      {!hasAnySheets
+                        ? 'No default sheet is preloaded. Add your first budget sheet first—then charts, tour, and interactive tips will appear.'
+                        : `There are no summary charts or analytics to display because no sheets exist for Year ${selectedYear}.`}
                     </p>
                   </div>
                   <button
@@ -3517,7 +3645,7 @@ export default function App() {
                     className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs lg:text-sm font-bold rounded-lg shadow-xs cursor-pointer transition-colors"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>Create First Sheet for {selectedYear}</span>
+                    <span>{!hasAnySheets ? 'Add Your First Sheet' : `Create First Sheet for ${selectedYear}`}</span>
                   </button>
                 </div>
               )}
@@ -3585,15 +3713,16 @@ export default function App() {
       <NewMonthModal
         isOpen={isNewMonthModalOpen}
         onClose={() => setIsNewMonthModalOpen(false)}
-        currentMonthName={currentMonth.name}
-        carriedBalanceMonthly={currentMonth.rows['balance']?.monthly.value || 0}
-        carriedBalanceKinsenas={currentMonth.rows['balance']?.cutoff15th.value || 0}
-        defaultBaseSalaryMonthly={currentMonth.salaryBreakdown.monthly.baseSalary}
-        defaultBaseSalaryKinsenas={currentMonth.salaryBreakdown.cutoff15th.baseSalary}
+        currentMonthName={hasAnySheets ? currentMonth.name : ''}
+        carriedBalanceMonthly={hasAnySheets ? currentMonth.rows['balance']?.monthly.value || 0 : 0}
+        carriedBalanceKinsenas={hasAnySheets ? currentMonth.rows['balance']?.cutoff15th.value || 0 : 0}
+        defaultBaseSalaryMonthly={hasAnySheets ? currentMonth.salaryBreakdown.monthly.baseSalary : 0}
+        defaultBaseSalaryKinsenas={hasAnySheets ? currentMonth.salaryBreakdown.cutoff15th.baseSalary : 0}
         initialYear={selectedYear}
         availableYears={availableYears}
-        deferredCount={deferredStats.count}
-        deferredTotal={deferredStats.total}
+        deferredCount={hasAnySheets ? deferredStats.count : 0}
+        deferredTotal={hasAnySheets ? deferredStats.total : 0}
+        hasExistingSheets={hasAnySheets}
         onConfirm={handleCreateMonth}
       />
 
@@ -3617,7 +3746,11 @@ export default function App() {
         onRestoreBackup={(restored) => {
           persistMonths(restored);
           const firstId = Object.keys(restored)[0];
-          if (firstId) handleSelectMonth(firstId);
+          if (firstId && restored[firstId]) {
+            const yr = restored[firstId].year || extractMonthKey(restored[firstId]).year;
+            if (yr) setSelectedYear(yr);
+            handleSelectMonth(firstId);
+          }
         }}
         securityProfile={securityProfile}
         firebaseUid={firebaseUser?.uid || null}
@@ -3644,12 +3777,24 @@ export default function App() {
               loaded.activeMonthId && loaded.months[loaded.activeMonthId]
                 ? loaded.activeMonthId
                 : Object.keys(loaded.months)[0];
-            if (targetId) handleSelectMonth(targetId);
+            if (targetId && loaded.months[targetId]) {
+              const yr = loaded.months[targetId].year || extractMonthKey(loaded.months[targetId]).year;
+              if (yr) setSelectedYear(yr);
+              handleSelectMonth(targetId);
+            }
           }
         }}
         onOpenAdmin={() => setIsAdminModalOpen(true)}
         onReplayTour={() => setIsTourOpen(true)}
         onReplayCellTips={() => {
+          if (!hasAnySheets) {
+            setIsFirstSheetPromptOpen(true);
+            return;
+          }
+          if (!hasDataForSelectedYear) {
+            setNoDataPopupYear(selectedYear);
+            return;
+          }
           resetAllTabCoachTutorials();
           setChartsCardIndex(0);
           setActiveCell(null);
@@ -3755,6 +3900,75 @@ export default function App() {
                 <span>Refreshing Fiscal Data</span>
                 <span className="font-bold text-emerald-700 dark:text-emerald-400">{loadingProgress}%</span>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* First-Time User Prompt: Add First Sheet BEFORE Onboarding Tour & Interactive Tips */}
+      {isFirstSheetPromptOpen && !hasAnySheets && (
+        <div
+          className="pb-modal-backdrop z-[105] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150 p-3 sm:p-4"
+          onClick={() => setIsFirstSheetPromptOpen(false)}
+        >
+          <div
+            className="pb-modal-card overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-md w-full p-6 text-center space-y-4 animate-in zoom-in-95 duration-150 select-none"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add Your First Budget Sheet"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-inner">
+              <Sparkles className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 text-[10px] lg:text-xs font-mono font-bold">
+                <span>STEP 1 · CLEAN START</span>
+              </div>
+              <h3 className="text-lg lg:text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                Add Your First Budget Sheet
+              </h3>
+              <p className="text-xs lg:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                No default sheet is preloaded on the public link. Create your first budget sheet first, and the quick welcome tour and interactive cell tips will follow right after.
+              </p>
+            </div>
+
+            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-left space-y-2 text-xs">
+              <div className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">1</span>
+                <span>Add your first month or 15-day cutoff sheet</span>
+              </div>
+              <div className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
+                <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-black flex items-center justify-center shrink-0">2</span>
+                <span>Take the quick walkthrough tour</span>
+              </div>
+              <div className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
+                <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-black flex items-center justify-center shrink-0">3</span>
+                <span>Explore interactive spotlight tips on your live sheet</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFirstSheetPromptOpen(false);
+                  setIsNewMonthModalOpen(true);
+                }}
+                autoFocus
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs lg:text-sm font-bold rounded-xl shadow-xs cursor-pointer transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Your First Sheet</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsFirstSheetPromptOpen(false)}
+                className="w-full py-2 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs lg:text-sm font-semibold rounded-xl cursor-pointer transition-colors"
+              >
+                Later
+              </button>
             </div>
           </div>
         </div>

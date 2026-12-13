@@ -113,11 +113,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'sheet-bottom-dock',
       targetId: 'coach-sheet-bottom-tabs',
       viewLabel: 'Budget Sheet',
-      title: 'Cutoff Tabs, Cross-Sheet Paste, Summary & Log',
+      title: 'Cutoff Tabs, Add Sheet, Summary & Log',
       whatItDoes:
-        'Switches between monthly sheets (while keeping copied cells ready to paste) and gives instant mobile and desktop access to Summary & Graphs and Change Log.',
+        'Switches between your monthly sheets (keeping copied cells ready to paste), lets you add new cutoff sheets anytime via + Add Sheet, and opens Summary & Graphs or Change Log.',
       whatYouCanDo:
-        `Copy cells on one sheet, tap another sheet tab here, select a destination cell, and click the top-right Paste icon (${PLATFORM_SHORTCUTS.paste}). Open Summary & Graphs or Change Log anytime for their own guides.`,
+        `Copy cells on one sheet, tap + Add Sheet or another sheet tab here, select a destination cell, and click the top-right Paste icon (${PLATFORM_SHORTCUTS.paste}). Open Summary & Graphs or Change Log anytime for their own guided tips.`,
       preferredPlacement: 'top',
     },
   ],
