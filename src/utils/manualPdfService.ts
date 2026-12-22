@@ -1165,6 +1165,12 @@ export function downloadUserManualPdf(): {
         'Launches the 5-step onboarding tour and interactive spotlight tips automatically after your first sheet is created (replayable anytime in Settings), alongside developer administrator controls.',
     },
     {
+      feature: 'Full Release History (See Changes)',
+      location: 'Settings -> See Changes (beside Replay Tour)',
+      explanation:
+        'Opens the complete changelog starting from the earliest recorded version, separated by version number and release date, with search and Oldest/Newest sorting.',
+    },
+    {
       feature: 'Portable HTML ZIP & Password Lock',
       location: 'Settings -> Portable Password Lock',
       explanation:
@@ -1320,6 +1326,7 @@ export function downloadUserManualPdf(): {
     '- Signing in with Google automatically emails a 6-digit verification code via your granted Gmail send permission (or uses a verified OAuth confirmation fallback); sync alerts appear cleanly at the top of the screen.',
     '- Sign in with Google and verify the 6-digit Gmail code to set a Portable Password Lock before using Import, Export, Print, Folder Sync, or Restore.',
     '- Share improvement ideas or bug reports anytime via Settings -> Recommendations & Suggestions—enter your reply email address so the developer can respond directly.',
+    '- Open Settings -> See Changes (beside Replay Tour) anytime to browse all app updates starting from the beginning, separated by version number and release date, with search and Oldest/Newest sorting.',
     '- When new updates are published on the public web link, read the automatic changelog popup and click OK to confirm or refresh cleanly.',
   ];
 
@@ -1337,7 +1344,7 @@ export function downloadUserManualPdf(): {
     );
   } else {
     drawParagraph(
-      `This manual automatically synchronizes with every published update. Below is the active release (${version}) followed by recent app changes:`
+      `This manual automatically synchronizes with every published update. Below is the active release (${version}) followed by recent app changes. For the complete version-by-version history from the beginning, open Settings -> See Changes in the app:`
     );
 
     if (latestRelease) {

@@ -116,6 +116,7 @@ const TOUR_STEPS: TourStep[] = [
       'Backups (Cloud, JSON & Folder Sync) restore your exact tab order, formulas, sticky notes, merged cells, row/column layout, and remarks the exact same way',
       'Signing in with Google in Settings sends a strict 6-digit verification code to Gmail',
       'Send feedback anytime in Settings -> Recommendations & Suggestions (with your reply email so the developer can respond)',
+      'Browse every app update from the beginning by version and release date in Settings -> See Changes (right beside Replay Tour)',
       'Click Start Budgeting below to launch step-by-step spotlight tips directly on your sheet (and replay Tour or Tips anytime in Settings)',
     ],
     icon: WifiOff,

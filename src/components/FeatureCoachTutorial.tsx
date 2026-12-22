@@ -342,7 +342,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       whatItDoes:
         'Logs every modification automatically with timestamp, target sheet, row, column, old value, and new value.',
       whatYouCanDo:
-        'Edit any cell or label on your Budget Sheet and return here anytime to trace exactly what changed and when.',
+        'Edit any cell or label on your Budget Sheet and return here anytime to trace exactly what changed and when. For app version updates from the beginning by version and release date, open Settings -> See Changes (beside Replay Tour).',
       preferredPlacement: 'top',
     },
   ],

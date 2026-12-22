@@ -65,6 +65,7 @@ import { downloadUserManualPdf, getCurrentManualVersion } from '../utils/manualP
 import { getPlatformInfo, PLATFORM_SHORTCUTS } from '../utils/platform';
 import { PasswordConfirmModal } from './PasswordConfirmModal';
 import { ActionMessageModal, type ActionMessageVariant } from './ActionMessageModal';
+import { ReleaseHistoryModal } from './ReleaseHistoryModal';
 import {
   X,
   Settings,
@@ -93,6 +94,7 @@ import {
   BookOpen,
   MailCheck,
   Compass,
+  History,
   MessageSquarePlus,
   Send,
   Mail,
@@ -211,6 +213,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     emailedDirectly: boolean;
   } | null>(null);
   const [isSendingSuggestion, setIsSendingSuggestion] = useState(false);
+  const [showReleaseHistory, setShowReleaseHistory] = useState(false);
   const sheetsFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -2334,46 +2337,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
 
-          {/* 2E. Guided Onboarding Tour & Interactive Cell Tips */}
-          {(onReplayTour || onReplayCellTips) && (
-            <div className="border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100 font-bold text-xs lg:text-sm">
-                  <Compass className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <span>Interactive Walkthrough &amp; Cell Tips</span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                  Replay the overview tour or step-by-step cell &amp; sheet arrow tips for Sheet, Summary &amp; Graphs, and Change Log.
-                </p>
+          {/* 2E. Guided Onboarding Tour, Interactive Cell Tips & Release History */}
+          <div className="border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100 font-bold text-xs lg:text-sm">
+                <Compass className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span>Interactive Walkthrough, Cell Tips &amp; Changes</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {onReplayCellTips && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onReplayCellTips();
-                    }}
-                    className="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md cursor-pointer shrink-0 whitespace-nowrap transition-colors"
-                  >
-                    Replay Cell Tips
-                  </button>
-                )}
-                {onReplayTour && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onReplayTour();
-                    }}
-                    className="px-3 py-1.5 text-xs font-bold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 rounded-md cursor-pointer shrink-0 whitespace-nowrap transition-colors"
-                  >
-                    Replay Tour
-                  </button>
-                )}
-              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                Replay the overview tour, step-by-step cell &amp; sheet arrow tips, or browse all release changes by version and date.
+              </p>
             </div>
-          )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onReplayCellTips && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onReplayCellTips();
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+                >
+                  Replay Cell Tips
+                </button>
+              )}
+              {onReplayTour && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onReplayTour();
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 rounded-md cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+                >
+                  Replay Tour
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowReleaseHistory(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white rounded-md cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              >
+                <History className="w-3.5 h-3.5 shrink-0" />
+                <span>See Changes</span>
+              </button>
+            </div>
+          </div>
 
           {/* 2F. Recommendations & Improvement Suggestions Box */}
           <form
@@ -2609,6 +2618,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         message={actionPopup?.message || ''}
         detail={actionPopup?.detail}
         onClose={() => setActionPopup(null)}
+      />
+
+      <ReleaseHistoryModal
+        isOpen={showReleaseHistory}
+        onClose={() => setShowReleaseHistory(false)}
       />
     </div>
   );
