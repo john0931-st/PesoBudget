@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.17.0` (2026-12-22 · 6:01 PM PHT) — *Sheets & Templates & Workspace & Navigation Improvements*
+**Current Version:** `v2.18.0` (2026-12-22 · 6:10 PM PHT) — *New Features: Security & Auth & Formulas & Editing*
 
+- **v2.18.0** (2026-12-22 · 6:10 PM PHT) — **New Features: Security & Auth & Formulas & Editing**
+  - Added Monthly Summary (reports & totals).
+  - Added Account & Security (security & auth).
+  - Added Security Settings (security & auth).
+  - Added Portable Biometrics (core logic).
 - **v2.17.0** (2026-12-22 · 6:01 PM PHT) — **Sheets & Templates & Workspace & Navigation Improvements**
   - Adjusted Sheet Tabs popup bounds and mobile browser safe-area spacing.
   - Updated Main Workspace cloud synchronization and offline handling.
@@ -41,11 +46,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated Firebase Cloud Sync styling and Light/Dark theme appearance ("PesoBudget User Feedback", "Reply Email:").
   - Updated Settings & Backups styling and Light/Dark theme appearance ("you@example.com", "Feature Idea").
   - Updated Feature Coach Tutorial functionality and layout.
-- **v2.14.0** (2026-12-11 · 8:20 PM PHT) — **New Features: Workspace & Navigation & Spreadsheet & Cells**
-  - Added Platform (core logic).
-  - Updated Main Workspace styling and Light/Dark theme appearance.
-  - Updated Budget Table functionality and layout.
-  - Updated Sheet Tabs styling and Light/Dark theme appearance ("Open Monthly Summary", "Monthly Summary").
 <!-- AUTO-RELEASE-END -->
 
 ---
