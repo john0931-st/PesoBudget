@@ -24,8 +24,13 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.18.0` (2026-12-22 · 6:10 PM PHT) — *New Features: Security & Auth & Formulas & Editing*
+**Current Version:** `v2.19.0` (2026-12-22 · 6:24 PM PHT) — *New Features: UI & Components & Settings & Sync*
 
+- **v2.19.0** (2026-12-22 · 6:24 PM PHT) — **New Features: UI & Components & Settings & Sync**
+  - Added Release History Modal (ui & components).
+  - Updated Settings & Backups styling and Light/Dark theme appearance ("See Changes").
+  - Updated searchable User Manual (PDF) with visual diagrams and documentation (Full Release History (See Changes)).
+  - Updated Feature Coach Tutorial functionality and layout.
 - **v2.18.0** (2026-12-22 · 6:10 PM PHT) — **New Features: Security & Auth & Formulas & Editing**
   - Added Monthly Summary (reports & totals).
   - Added Account & Security (security & auth).
@@ -41,11 +46,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated New Sheet Creator styling and Light/Dark theme appearance.
   - Updated Sheet Storage & Templates functionality and layout.
   - Updated searchable User Manual (PDF) with visual diagrams and documentation (Add Sheet & Clean Public Start, Welcome Tour, Tips & Admin Console).
-- **v2.15.0** (2026-12-11 · 8:53 PM PHT) — **Admin & Access Control & Cloud & Offline Sync Improvements**
-  - Updated Developer Admin Console styling and Light/Dark theme appearance.
-  - Updated Firebase Cloud Sync styling and Light/Dark theme appearance ("PesoBudget User Feedback", "Reply Email:").
-  - Updated Settings & Backups styling and Light/Dark theme appearance ("you@example.com", "Feature Idea").
-  - Updated Feature Coach Tutorial functionality and layout.
 <!-- AUTO-RELEASE-END -->
 
 ---
