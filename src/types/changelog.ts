@@ -9,7 +9,8 @@ export type ChangeLogAction =
   | 'sheet_create'
   | 'sheet_rename'
   | 'sheet_duplicate'
-  | 'sheet_delete';
+  | 'sheet_delete'
+  | 'sheet_reorder';
 
 export interface ChangeLogEntry {
   id: string;

@@ -30,7 +30,11 @@ import {
   ROW_CONFIG,
   INITIAL_ROW_ORDER,
 } from './utils/storage';
-import { recalculateMonthData, recalculateWorkbookMonths } from './utils/computation';
+import {
+  recalculateMonthData,
+  recalculateWorkbookMonths,
+  normalizeMonthsTabOrder,
+} from './utils/computation';
 import { evaluateFormulaInput } from './utils/formula';
 import { exportMonthToExcel } from './utils/excelService';
 import { formatCurrency, SUPPORTED_CURRENCIES } from './utils/currency';
@@ -911,13 +915,19 @@ export default function App() {
     }, 5000);
   };
 
-  // Filter sheets shown in the bottom tabs dock strictly by selectedYear
+  // Filter sheets shown in the bottom tabs dock strictly by selectedYear, respecting custom sortOrder
   // If a year is empty, returns empty object {} so no sheets or summary from other years are shown
   const displayedMonthsForTabs = useMemo(() => {
-    const matched = Object.entries(months).filter(
-      ([_, m]) => (m.year || extractMonthKey(m).year) === selectedYear
-    );
-    return Object.fromEntries(matched);
+    const matched = Object.entries(months)
+      .filter(([_, m]) => (m.year || extractMonthKey(m).year) === selectedYear)
+      .map(([id, m], originalIdx) => ({ id, m, originalIdx }))
+      .sort((a, b) => {
+        const orderA = typeof a.m.sortOrder === 'number' ? a.m.sortOrder : a.originalIdx;
+        const orderB = typeof b.m.sortOrder === 'number' ? b.m.sortOrder : b.originalIdx;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.originalIdx - b.originalIdx;
+      });
+    return Object.fromEntries(matched.map((item) => [item.id, item.m]));
   }, [months, selectedYear]);
 
   const hasDataForSelectedYear = useMemo(() => {
@@ -2769,6 +2779,15 @@ export default function App() {
       }
     }
 
+    const existingYearSheets = Object.values(months).filter(
+      (m) => (m.year || extractMonthKey(m).year) === yr
+    );
+    const maxSortOrder = existingYearSheets.reduce(
+      (max, m, idx) => Math.max(max, typeof m.sortOrder === 'number' ? m.sortOrder : idx),
+      -1
+    );
+    newMonth.sortOrder = maxSortOrder + 1;
+
     const recalculated = recalculateMonthData(newMonth);
     const updatedMonths = {
       ...months,
@@ -2842,10 +2861,19 @@ export default function App() {
     const sourceMonth = months[monthId];
     if (!sourceMonth) return;
     const newId = `month_${Date.now()}`;
+    const dupYear = sourceMonth.year || selectedYear;
+    const sameYearSheets = Object.values(months).filter(
+      (m) => (m.year || extractMonthKey(m).year) === dupYear
+    );
+    const maxDupOrder = sameYearSheets.reduce(
+      (max, m, idx) => Math.max(max, typeof m.sortOrder === 'number' ? m.sortOrder : idx),
+      -1
+    );
     const duplicated: MonthData = {
       ...JSON.parse(JSON.stringify(sourceMonth)),
       id: newId,
       name: `${sourceMonth.name} (Copy)`,
+      sortOrder: maxDupOrder + 1,
       updatedAt: new Date().toISOString(),
     };
     const updatedMonths = {
@@ -2857,7 +2885,7 @@ export default function App() {
 
     addChangeLog({
       sheetName: duplicated.name,
-      year: duplicated.year || selectedYear,
+      year: dupYear,
       action: 'sheet_duplicate',
       actionLabel: 'Sheet Duplicated',
       description: `Duplicated sheet from "${sourceMonth.name}" to "${duplicated.name}"`,
@@ -2872,6 +2900,58 @@ export default function App() {
       });
     }
   }, [months, persistMonths, selectedYear, isOnline]);
+
+  // Reorder sheet tabs in the currently displayed year and persist order across reloads & cloud sync
+  const handleReorderMonths = useCallback(
+    (orderedIds: string[]) => {
+      if (orderedIds.length < 2) return;
+      const nowIso = new Date().toISOString();
+      const updated: Record<string, MonthData> = {};
+
+      // Preserve insertion order for reordered sheets in the active year first, then keep other years
+      const orderedSet = new Set(orderedIds);
+      orderedIds.forEach((id, idx) => {
+        const sheet = months[id];
+        if (!sheet) return;
+        updated[id] = {
+          ...sheet,
+          sortOrder: idx,
+          updatedAt: nowIso,
+        };
+      });
+
+      Object.entries(months).forEach(([id, sheet]) => {
+        if (!orderedSet.has(id)) {
+          updated[id] = sheet;
+        }
+      });
+
+      persistMonths(updated);
+
+      const orderSummary = orderedIds
+        .map((id) => months[id]?.name)
+        .filter(Boolean)
+        .join(' → ');
+
+      addChangeLog({
+        sheetName: `${selectedYear} Workbook`,
+        year: selectedYear,
+        action: 'sheet_reorder',
+        actionLabel: 'Tabs Reordered',
+        description: `Rearranged sheet tab order: ${orderSummary}`,
+      });
+
+      if (!isOnline) {
+        addOfflineChange({
+          action: 'sheet_reorder',
+          sheetName: `${selectedYear} Workbook`,
+          year: selectedYear,
+          description: `Rearranged sheet tab order: ${orderSummary}`,
+        });
+      }
+    },
+    [months, persistMonths, selectedYear, isOnline]
+  );
 
   // Delete sheet / month
   const handleDeleteMonth = useCallback((monthId: string) => {
@@ -3674,6 +3754,7 @@ export default function App() {
             onRenameMonth={handleRenameMonth}
             onDuplicateMonth={handleDuplicateMonth}
             onDeleteMonth={handleDeleteMonth}
+            onReorderMonths={handleReorderMonths}
             onOpenSummarySheet={() => setActiveTab('charts')}
             isSummaryActive={activeTab === 'charts'}
             onOpenChangeLog={() => setActiveTab('changelog')}
@@ -3744,10 +3825,14 @@ export default function App() {
         years={availableYears}
         activeMonthId={activeMonthId}
         onRestoreBackup={(restored) => {
-          persistMonths(restored);
-          const firstId = Object.keys(restored)[0];
-          if (firstId && restored[firstId]) {
-            const yr = restored[firstId].year || extractMonthKey(restored[firstId]).year;
+          const ordered = normalizeMonthsTabOrder(restored, { stampMissing: true });
+          const recalculated = normalizeMonthsTabOrder(recalculateWorkbookMonths(ordered), {
+            stampMissing: false,
+          });
+          persistMonths(recalculated);
+          const firstId = Object.keys(recalculated)[0];
+          if (firstId && recalculated[firstId]) {
+            const yr = recalculated[firstId].year || extractMonthKey(recalculated[firstId]).year;
             if (yr) setSelectedYear(yr);
             handleSelectMonth(firstId);
           }
@@ -3772,13 +3857,17 @@ export default function App() {
             replaceOfflineChanges(loaded.offlineQueue);
           }
           if (loaded.months && Object.keys(loaded.months).length > 0) {
-            persistMonths(loaded.months);
+            const ordered = normalizeMonthsTabOrder(loaded.months, { stampMissing: true });
+            const recalculated = normalizeMonthsTabOrder(recalculateWorkbookMonths(ordered), {
+              stampMissing: false,
+            });
+            persistMonths(recalculated);
             const targetId =
-              loaded.activeMonthId && loaded.months[loaded.activeMonthId]
+              loaded.activeMonthId && recalculated[loaded.activeMonthId]
                 ? loaded.activeMonthId
-                : Object.keys(loaded.months)[0];
-            if (targetId && loaded.months[targetId]) {
-              const yr = loaded.months[targetId].year || extractMonthKey(loaded.months[targetId]).year;
+                : Object.keys(recalculated)[0];
+            if (targetId && recalculated[targetId]) {
+              const yr = recalculated[targetId].year || extractMonthKey(recalculated[targetId]).year;
               if (yr) setSelectedYear(yr);
               handleSelectMonth(targetId);
             }

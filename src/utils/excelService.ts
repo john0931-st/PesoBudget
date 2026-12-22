@@ -213,7 +213,7 @@ export function buildWorksheetForSummary(
   // Section 1: Financial Snapshot KPI Metrics
   wsData.push(['PAGE 1: OVERALL FINANCIAL SNAPSHOT & KEY METRICS', '', '', '', '']);
   wsData.push(['Metric', `Amount (${currencyCode})`, 'Notes / Description', '', '']);
-  wsData.push(['Total Monthly Bills', Math.abs(combined.totalExpenses), `House, utilities, loans & ${rl.lazada}`]);
+  wsData.push(['Total (Bills + Savings)', Math.abs(combined.totalExpenses), `Bills, ${rl.lazada}, ${rl.mp2} & ${rl.gotyme}`]);
   wsData.push(['Cash & Utility Bills', combined.plannedMetrobank, 'Regular household, loan & utility bills']);
   wsData.push([`Online Shopping (${rl.lazada})`, combined.plannedQrPh, `Digital & online bills (${rl.lazada})`]);
   wsData.push([`Total Gross ${rl.salary}`, combined.salaryVal, 'Total earnings across cutoffs']);
@@ -239,8 +239,9 @@ export function buildWorksheetForSummary(
   // Section 3: Expense Categories Breakdown
   wsData.push(['PAGE 3: EXPENSE CATEGORY BREAKDOWN', '', '', '', '']);
   wsData.push(['Category', `Amount (${currencyCode})`, 'Share of Total Bills (%)', '', '']);
+  const billsShareBase = combined.plannedMetrobank + combined.plannedQrPh;
   combined.expenseCategories.forEach((cat) => {
-    const pct = combined.totalExpenses > 0 ? (cat.amount / combined.totalExpenses) * 100 : 0;
+    const pct = billsShareBase > 0 ? (cat.amount / billsShareBase) * 100 : 0;
     wsData.push([cat.label, cat.amount, `${pct.toFixed(1)}%`]);
   });
   wsData.push([]);

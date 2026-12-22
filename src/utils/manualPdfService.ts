@@ -709,17 +709,16 @@ export function downloadUserManualPdf(): {
         doc.roundedRect(x3, topY, b3W, boxH, 3, 3, 'FD');
         doc.setFontSize(7.5);
         doc.setTextColor(12, 74, 110);
-        doc.text('Total Expenses (Auto)', x3 + 6, topY + 12);
+        doc.text('Total = Bills + MP2 + GoTyme', x3 + 6, topY + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
-        doc.text('Direct Sum + Auto Remark vs Prev', x3 + 6, topY + 23);
+        doc.text('Auto Sum + Auto Remark vs Prev', x3 + 6, topY + 23);
 
-        // Bottom Row Flow: (Salary - Total) - (MP2 + GoTyme) = Balance
+        // Bottom Row Flow: SALARY - TOTAL (incl. MP2 & GoTyme) = BALANCE
         const botY = topY + 46;
-        const sW = 114;
-        const mW = 86;
-        const gW = 86;
-        const balW = 148;
+        const sW = 132;
+        const tW = 148;
+        const balW = 152;
 
         // Salary
         doc.setFillColor(237, 233, 254);
@@ -728,61 +727,44 @@ export function downloadUserManualPdf(): {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.2);
         doc.setTextColor(76, 29, 149);
-        doc.text('Salary (Violet)', innerX + 6, botY + 12);
+        doc.text('SALARY (Violet)', innerX + 6, botY + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
         doc.text('Base + Prev Balance', innerX + 6, botY + 23);
 
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.5);
+        doc.setFontSize(10);
         doc.setTextColor(15, 23, 42);
-        doc.text('- Total -', innerX + sW + 4, botY + 19);
+        doc.text('−', innerX + sW + 9, botY + 19);
 
-        // MP2
-        const mx = innerX + sW + 38;
-        doc.setFillColor(254, 243, 199);
-        doc.setDrawColor(217, 119, 6);
-        doc.roundedRect(mx, botY, mW, boxH, 3, 3, 'FD');
+        // Total (Bills + MP2 + GoTyme)
+        const tx = innerX + sW + 24;
+        doc.setFillColor(224, 242, 254);
+        doc.setDrawColor(2, 132, 199);
+        doc.roundedRect(tx, botY, tW, boxH, 3, 3, 'FD');
         doc.setFontSize(7.2);
-        doc.setTextColor(120, 53, 15);
-        doc.text('MP2 (Amber)', mx + 6, botY + 12);
+        doc.setTextColor(12, 74, 110);
+        doc.text('TOTAL (Cyan)', tx + 6, botY + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
-        doc.text('Long-Term Save', mx + 6, botY + 23);
+        doc.text('Bills + MP2 + GoTyme Included', tx + 6, botY + 23);
 
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.5);
+        doc.setFontSize(10);
         doc.setTextColor(15, 23, 42);
-        doc.text('+', mx + mW + 3, botY + 19);
-
-        // GoTyme
-        const gx = mx + mW + 12;
-        doc.setFillColor(204, 251, 241);
-        doc.setDrawColor(13, 148, 136);
-        doc.roundedRect(gx, botY, gW, boxH, 3, 3, 'FD');
-        doc.setFontSize(7.2);
-        doc.setTextColor(19, 78, 74);
-        doc.text('GoTyme (Teal)', gx + 6, botY + 12);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.2);
-        doc.text('Liquid Savings', gx + 6, botY + 23);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.5);
-        doc.setTextColor(15, 23, 42);
-        doc.text('=', gx + gW + 3, botY + 19);
+        doc.text('=', tx + tW + 8, botY + 19);
 
         // Balance
-        const balX = gx + gW + 12;
+        const balX = tx + tW + 24;
         doc.setFillColor(209, 250, 229);
         doc.setDrawColor(5, 150, 105);
         doc.roundedRect(balX, botY, balW, boxH, 3, 3, 'FD');
         doc.setFontSize(7.2);
         doc.setTextColor(6, 78, 59);
-        doc.text('Balance (Emerald / Rose Pulse)', balX + 6, botY + 12);
+        doc.text('BALANCE (Emerald / Rose Pulse)', balX + 6, botY + 12);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
-        doc.text('(Salary - Total) - (MP2 + GoTyme)', balX + 6, botY + 23);
+        doc.text('Formula: SALARY - TOTAL', balX + 6, botY + 23);
       }
     );
   };
@@ -1081,7 +1063,7 @@ export function downloadUserManualPdf(): {
       feature: 'Total Row',
       location: 'Table -> Total',
       explanation:
-        'Directly sums all monthly and cutoff expense rows and displays a 2-line automatic comparison remark (Starting Total, Higher Expenses, Lower Expenses, or Same Total).',
+        'Directly sums all monthly/cutoff expense rows plus MP2 and GoTyme, displaying a 2-line automatic comparison remark (Starting Total, Higher Expenses, Lower Expenses, or Same Total).',
     },
     {
       feature: 'SALARY & Breakdown',
@@ -1093,19 +1075,19 @@ export function downloadUserManualPdf(): {
       feature: 'Pag-IBIG MP2 Row',
       location: 'Table -> Pag-IBIG MP2',
       explanation:
-        'Records long-term locked government savings allocations subtracted before calculating your ending balance.',
+        'Records long-term locked government savings included directly inside TOTAL before calculating your ending balance.',
     },
     {
       feature: 'GoTyme Row',
       location: 'Table -> GoTyme',
       explanation:
-        'Tracks withdrawable personal bank savings set aside separately from daily bills before computing ending balance.',
+        'Tracks withdrawable personal bank savings included directly inside TOTAL before computing your ending balance.',
     },
     {
       feature: 'BALANCE Row',
       location: 'Table -> BALANCE',
       explanation:
-        'Automatically computes net remaining balance via (SALARY - Total) - (MP2 + GoTyme) and pulses softly in rose whenever negative.',
+        'Automatically computes net remaining balance via SALARY - TOTAL (since TOTAL includes MP2 & GoTyme) and pulses softly in rose whenever negative.',
     },
   ];
 
@@ -1127,6 +1109,12 @@ export function downloadUserManualPdf(): {
       location: 'First Launch Prompt / Top Bar -> Add Sheet',
       explanation:
         'Starts first-time public link users with zero preloaded sheets—prompting you to add your first sheet first (before the tour and tips) and supporting Clean Default Template with optional Previous Balance and Deferred bill carryover.',
+    },
+    {
+      feature: 'Arrange / Reorder Sheet Tabs',
+      location: 'Bottom Dock -> Arrange Icon or Tab 3-Dots Menu',
+      explanation:
+        'Opens a popup to reorder sheet tabs using drag-and-drop, mobile-friendly Up/Down arrow buttons, or one-click Sort by Date—synced across reloads and Firestore.',
     },
     {
       feature: 'Summary & Graphs',
@@ -1156,7 +1144,7 @@ export function downloadUserManualPdf(): {
       feature: 'Strict Gmail OTP Cloud Sync',
       location: 'Settings -> Sign in with Google',
       explanation:
-        'Emails a 6-digit verification code directly to your Gmail via Google OAuth (or verified session fallback) before unlocking Firebase Cloud backup and snapshot restore.',
+        'Emails a 6-digit verification code directly to your Gmail before unlocking Firebase Cloud backup and snapshot restore. Restores match your exact saved layout: tab order, row/column order, custom columns, merged cells, formulas, sticky notes, labels, and remarks.',
     },
     {
       feature: 'True Offline Mode & Upload Prompt',
@@ -1183,10 +1171,10 @@ export function downloadUserManualPdf(): {
         'Requires Google Sign-In plus a 6-digit Gmail verification code to set a Portable Password Lock (enabling protected exports, imports, prints, and restores).',
     },
     {
-      feature: 'Local data/ Folder Sync',
-      location: 'Settings -> Connect data/ Folder',
+      feature: 'Local data/ Folder Sync & JSON Backup',
+      location: 'Settings -> Connect data/ Folder / Export JSON',
       explanation:
-        'Links a local folder in desktop Chrome, Edge, or Brave (Windows/macOS) to auto-save local JSON files, while mobile browsers (iOS/Android) use All-in-One JSON, Portable ZIP, or Cloud Sync.',
+        'Links a local folder on desktop Chrome, Edge, or Brave (Windows/macOS) or exports JSON backups on mobile (iOS/Android), preserving exact tab order, formulas, sticky notes, merged cells, row/column layout, custom columns, and active sheet.',
     },
     {
       feature: 'Android Studio Project Export',

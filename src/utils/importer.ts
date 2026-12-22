@@ -1,6 +1,6 @@
 import { MonthData, RowId } from '../types/budget';
 import { INITIAL_ROW_ORDER, createEmptyDefaultMonth } from './storage';
-import { recalculateWorkbookMonths } from './computation';
+import { recalculateWorkbookMonths, normalizeMonthsTabOrder } from './computation';
 import { evaluateFormulaInput } from './formula';
 
 export interface ImportResult {
@@ -333,17 +333,30 @@ export function parseJSONBackup(
       });
     }
 
+    const explicitOrder: string[] = Array.isArray(parsed?.sheetOrder)
+      ? parsed.sheetOrder.filter((id: unknown): id is string => typeof id === 'string')
+      : [];
+
+    const incomingOrdered = normalizeMonthsTabOrder(monthsToProcess, {
+      explicitOrder: explicitOrder.length > 0 ? explicitOrder : undefined,
+      stampMissing: true,
+    });
+
     const merged = { ...existingMonths };
     const importedNames: string[] = [];
 
-    for (const [id, m] of Object.entries(monthsToProcess)) {
+    for (const [id, m] of Object.entries(incomingOrdered)) {
       if (m && m.rows && m.name) {
         merged[id] = m as MonthData;
         importedNames.push(m.name);
       }
     }
 
-    const recalculated = recalculateWorkbookMonths(merged);
+    const orderedMerged = normalizeMonthsTabOrder(merged, {
+      explicitOrder: explicitOrder.length > 0 ? explicitOrder : undefined,
+      stampMissing: false,
+    });
+    const recalculated = recalculateWorkbookMonths(orderedMerged);
 
     return {
       success: importedNames.length > 0,

@@ -54,9 +54,9 @@ const TOUR_STEPS: TourStep[] = [
     description:
       'Your workspace starts clean with no preloaded sample sheet—now that your first sheet is ready, track Monthly and 15th Kinsenas cutoffs, household & utility bills, online orders (Lazada), locked savings (MP2), withdrawable savings (GoTyme / custom), and your live ending balance.',
     highlights: [
-      'Automatic formula flow: (SALARY - Total) - (MP2 + Withdrawable) = BALANCE',
+      'Automatic formula flow: TOTAL = Bills + MP2 + Withdrawable; BALANCE = SALARY - TOTAL',
       'Total, SALARY & BALANCE remarks auto-compare against your previous sheet (Starting / Higher / Lower / Same)',
-      'Add extra cutoff or full-month sheets anytime via Add Sheet in the toolbar or bottom dock',
+      'Add sheets via + Add Sheet and reorder them anytime using the Arrange Tabs popup in the bottom dock',
       'Once you finish this quick tour, interactive spotlight tips will guide you across your live sheet cells',
     ],
     icon: Sparkles,
@@ -113,6 +113,7 @@ const TOUR_STEPS: TourStep[] = [
       'Access the app anytime — even with zero internet connection. Every offline change is logged locally and never overwritten silently when connectivity returns.',
     highlights: [
       'When back online, you decide whether to upload your offline edits or discard them',
+      'Backups (Cloud, JSON & Folder Sync) restore your exact tab order, formulas, sticky notes, merged cells, row/column layout, and remarks the exact same way',
       'Signing in with Google in Settings sends a strict 6-digit verification code to Gmail',
       'Send feedback anytime in Settings -> Recommendations & Suggestions (with your reply email so the developer can respond)',
       'Click Start Budgeting below to launch step-by-step spotlight tips directly on your sheet (and replay Tour or Tips anytime in Settings)',

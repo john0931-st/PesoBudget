@@ -143,13 +143,13 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
 
         {/* 5 KPI Metric Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-          {/* Total Bills */}
+          {/* Total Allocation (Bills + MP2 + GoTyme) */}
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-            <span className="text-[10px] font-semibold text-slate-500 uppercase block">1. Total Monthly Bills</span>
+            <span className="text-[10px] font-semibold text-slate-500 uppercase block">1. Total (Bills + Savings)</span>
             <div className="font-mono text-lg font-black text-slate-900 mt-1 tabular-nums">
               {formatPHP(Math.abs(totalExpenses))}
             </div>
-            <span className="text-[10px] text-slate-500 block mt-0.5">Rent, utilities, loans & {lazadaLabel}</span>
+            <span className="text-[10px] text-slate-500 block mt-0.5">Bills, {lazadaLabel}, {mp2Label} &amp; {gotymeLabel}</span>
           </div>
 
           {/* Cash & Utility Bills */}
@@ -285,13 +285,14 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
             </h2>
           </div>
           <span className="text-xs text-slate-500 font-mono">
-            Total Bills: {formatPHP(Math.abs(totalExpenses))}
+            Total Bills: {formatPHP(Math.abs(plannedMetrobank + plannedQrPh))}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {expenseCategories.map((item) => {
-            const pct = totalExpenses > 0 ? (item.amount / totalExpenses) * 100 : 0;
+            const billsBase = plannedMetrobank + plannedQrPh;
+            const pct = billsBase > 0 ? (item.amount / billsBase) * 100 : 0;
             return (
               <div key={item.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -457,9 +458,9 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
           <div className="bg-rose-50 border border-rose-200 rounded-xl p-3">
             <span className="text-[10px] font-bold text-rose-800 uppercase block">2. Total Bills</span>
             <div className="font-mono text-base font-extrabold text-rose-950 my-1">
-              {formatPHP(Math.abs(totalExpenses))}
+              {formatPHP(Math.abs(plannedMetrobank + plannedQrPh))}
             </div>
-            <span className="text-[10px] text-rose-700">Rent, utilities, food & loans</span>
+            <span className="text-[10px] text-rose-700">Rent, utilities, food &amp; loans</span>
           </div>
 
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
@@ -507,7 +508,7 @@ export const PrintableSummaryReport: React.FC<PrintableSummaryReportProps> = ({
             <div className="font-mono text-2xl font-black text-emerald-950">
               {formatPHP(balanceVal)}
             </div>
-            <p className="text-xs text-emerald-800">Formula: ({salaryLabel} - Total Bills) - ({mp2Label} + {gotymeLabel})</p>
+            <p className="text-xs text-emerald-800">Formula: {salaryLabel} - TOTAL (Bills + {mp2Label} + {gotymeLabel})</p>
           </div>
         </div>
       </div>

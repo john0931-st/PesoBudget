@@ -34,6 +34,7 @@ import {
   syncAllMonthsToFirestore,
   verifyGmailOtpCode,
 } from '../services/firebaseSyncService';
+import { normalizeMonthsTabOrder } from '../utils/computation';
 import { exportAndroidStudioProjectZip } from '../utils/androidStudioExporter';
 import { exportPortableAppFolderZip } from '../utils/portableBundleExporter';
 import {
@@ -562,11 +563,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         return;
       }
 
-      onRestoreBackup(latest.data);
+      const restoredOrdered = normalizeMonthsTabOrder(latest.data, { stampMissing: true });
+      onRestoreBackup(restoredOrdered);
       if (isOnline && firebaseUid) {
-        await syncAllMonthsToFirestore(firebaseUid, latest.data);
+        await syncAllMonthsToFirestore(firebaseUid, restoredOrdered);
       }
-      const msg = `Workbook restored from Firebase (${new Date(latest.timestamp).toLocaleString()})! Loaded ${latest.monthsCount || Object.keys(latest.data).length} sheet(s).`;
+      const msg = `Workbook restored from Firebase (${new Date(latest.timestamp).toLocaleString()})! Loaded ${latest.monthsCount || Object.keys(restoredOrdered).length} sheet(s) with saved tab order, formulas, and notes.`;
       setFeedback({ type: 'success', text: msg });
       setActionPopup({
         variant: 'success',
@@ -601,11 +603,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!backup.data) return;
     setIsRestoring(true);
     try {
-      onRestoreBackup(backup.data);
+      const restoredOrdered = normalizeMonthsTabOrder(backup.data, { stampMissing: true });
+      onRestoreBackup(restoredOrdered);
       if (isOnline && firebaseUid) {
-        await syncAllMonthsToFirestore(firebaseUid, backup.data);
+        await syncAllMonthsToFirestore(firebaseUid, restoredOrdered);
       }
-      const msg = `Restored Firebase backup from ${new Date(backup.timestamp).toLocaleString()} (${backup.monthsCount} sheets).`;
+      const msg = `Restored Firebase backup from ${new Date(backup.timestamp).toLocaleString()} (${backup.monthsCount} sheets) with saved tab order, formulas, and notes.`;
       setFeedback({ type: 'success', text: msg });
       setActionPopup({
         variant: 'success',

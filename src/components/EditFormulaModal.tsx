@@ -72,6 +72,10 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
       }
 
       const lowerLbl = (r.label || '').toLowerCase();
+      if (id === 'mp2' || id === 'gotyme') {
+        // Tracked separately below so they aren't lumped into Cash & Regular Bills
+        continue;
+      }
       if (id === 'lazada' || id.startsWith('lazada_') || lowerLbl.includes('lazada') || lowerLbl.includes('shopee')) {
         online += val;
       } else {
@@ -93,11 +97,11 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
   const defaultFormulaString = useMemo(() => {
     switch (rowId) {
       case 'total':
-        return `=${regularBillsTotal.toFixed(2)} + ${onlineBillsTotal.toFixed(2)}`;
+        return `=${regularBillsTotal.toFixed(2)} + ${onlineBillsTotal.toFixed(2)} + ${mp2Val.toFixed(2)} + ${gotymeVal.toFixed(2)}`;
       case 'salary':
         return `=${baseSal.toFixed(2)} + ${prevBal.toFixed(2)}`;
       case 'balance':
-        return `=(${salaryVal.toFixed(2)} - ${totalVal.toFixed(2)}) - (${mp2Val.toFixed(2)} + ${gotymeVal.toFixed(2)})`;
+        return `=${salaryVal.toFixed(2)} - ${totalVal.toFixed(2)}`;
       default:
         return currentCell?.rawInput || '0';
     }
@@ -182,7 +186,7 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
             {rowId === 'total' && (
               <div className="space-y-1 text-slate-600 dark:text-slate-300">
                 <p className="text-[11px] lg:text-xs leading-relaxed">
-                  Total automatically sums all active expense rows in this sheet:
+                  Total automatically sums all active expense rows plus <strong>{monthData.rows['mp2']?.label || 'MP2'}</strong> and <strong>{monthData.rows['gotyme']?.label || 'GoTyme'}</strong>:
                 </p>
                 <div className="space-y-0.5 font-mono text-[11px] lg:text-xs pt-1 border-t border-slate-200 dark:border-slate-700">
                   <div className="flex justify-between">
@@ -193,8 +197,16 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
                     <span>Online Shopping ({monthData.rows['lazada']?.label || 'Lazada'}):</span>
                     <span className="font-semibold">{formatPHP(onlineBillsTotal)}</span>
                   </div>
+                  <div className="flex justify-between">
+                    <span>{monthData.rows['mp2']?.label || 'MP2'} (Locked Savings):</span>
+                    <span className="font-semibold text-amber-700 dark:text-amber-400">{formatPHP(mp2Val)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{monthData.rows['gotyme']?.label || 'GoTyme'} (Withdrawable Savings):</span>
+                    <span className="font-semibold text-teal-700 dark:text-teal-400">{formatPHP(gotymeVal)}</span>
+                  </div>
                   <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-bold">
-                    <span>Total Expenses:</span>
+                    <span>Total (Bills + Savings):</span>
                     <span className="text-cyan-700 dark:text-cyan-400">{formatPHP(totalVal)}</span>
                   </div>
                 </div>
@@ -242,7 +254,7 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
             {rowId === 'balance' && (
               <div className="space-y-1 text-slate-600 dark:text-slate-300">
                 <p className="text-[11px] lg:text-xs leading-relaxed">
-                  Original spreadsheet formula: <strong>(Salary - Total) - (MP2 + Gotyme)</strong>
+                  Spreadsheet formula: <strong>Salary - Total</strong> (Total already includes {monthData.rows['mp2']?.label || 'MP2'} &amp; {monthData.rows['gotyme']?.label || 'GoTyme'})
                 </p>
                 <div className="space-y-0.5 font-mono text-[11px] lg:text-xs pt-1 border-t border-slate-200 dark:border-slate-700">
                   <div className="flex justify-between">
@@ -250,20 +262,16 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
                     <span className="font-semibold">{formatPHP(salaryVal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>2. Less Total (All Expenses):</span>
+                    <span>2. Less Total (Bills + {monthData.rows['mp2']?.label || 'MP2'} + {monthData.rows['gotyme']?.label || 'GoTyme'}):</span>
                     <span className="font-semibold text-rose-700 dark:text-rose-400">-{formatPHP(totalVal)}</span>
                   </div>
                   <div className="flex justify-between text-slate-400 dark:text-slate-500 pl-2">
-                    <span>↳ Net before savings:</span>
-                    <span>{formatPHP(salaryVal - totalVal)}</span>
+                    <span>↳ Includes {monthData.rows['mp2']?.label || 'MP2'}:</span>
+                    <span>{formatPHP(mp2Val)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>3. Less MP2 Government Savings:</span>
-                    <span className="font-semibold text-amber-700 dark:text-amber-400">-{formatPHP(mp2Val)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>4. Less GoTyme Personal Savings:</span>
-                    <span className="font-semibold text-indigo-700 dark:text-indigo-400">-{formatPHP(gotymeVal)}</span>
+                  <div className="flex justify-between text-slate-400 dark:text-slate-500 pl-2">
+                    <span>↳ Includes {monthData.rows['gotyme']?.label || 'GoTyme'}:</span>
+                    <span>{formatPHP(gotymeVal)}</span>
                   </div>
                   <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-bold">
                     <span>Final Ending Balance:</span>
@@ -303,7 +311,7 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
                 type="text"
                 value={formulaInput}
                 onChange={(e) => setFormulaInput(e.target.value)}
-                placeholder="=Salary - Total - (MP2 + Gotyme)"
+                placeholder="=Salary - Total"
                 className="w-full bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-950 border-2 border-purple-300 dark:border-purple-700 focus:border-purple-600 dark:focus:border-purple-400 rounded-xl pl-9 pr-24 py-2 font-mono text-xs lg:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none shadow-2xs transition-all"
                 autoFocus
               />
@@ -340,18 +348,10 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={() => setFormulaInput(`=(${salaryVal.toFixed(2)} - ${totalVal.toFixed(2)}) - (${mp2Val.toFixed(2)} + ${gotymeVal.toFixed(2)})`)}
-                    className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300/80 dark:border-slate-700 rounded-lg text-[10.5px] lg:text-xs font-mono text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
-                  >
-                    (Salary - Total) - (MP2 + Gotyme)
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => setFormulaInput(`=${salaryVal.toFixed(2)} - ${totalVal.toFixed(2)}`)}
                     className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300/80 dark:border-slate-700 rounded-lg text-[10.5px] lg:text-xs font-mono text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                   >
-                    Salary - Total
+                    Salary - Total (Default)
                   </button>
                 </>
               )}
@@ -359,10 +359,10 @@ export const EditFormulaModal: React.FC<EditFormulaModalProps> = ({
               {rowId === 'total' && (
                 <button
                   type="button"
-                  onClick={() => setFormulaInput(`=${regularBillsTotal.toFixed(2)} + ${onlineBillsTotal.toFixed(2)}`)}
+                  onClick={() => setFormulaInput(`=${regularBillsTotal.toFixed(2)} + ${onlineBillsTotal.toFixed(2)} + ${mp2Val.toFixed(2)} + ${gotymeVal.toFixed(2)}`)}
                   className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300/80 dark:border-slate-700 rounded-lg text-[10.5px] lg:text-xs font-mono text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                 >
-                  All Bills + Online ({formatPHP(regularBillsTotal + onlineBillsTotal)})
+                  Bills + Online + MP2 + GoTyme ({formatPHP(regularBillsTotal + onlineBillsTotal + mp2Val + gotymeVal)})
                 </button>
               )}
 

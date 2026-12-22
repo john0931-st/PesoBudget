@@ -103,6 +103,10 @@
           "type": "number",
           "description": "Calendar fiscal year."
         },
+        "sortOrder": {
+          "type": "number",
+          "description": "Custom display order index for arranging sheet tabs."
+        },
         "rowOrder": {
           "type": "array",
           "description": "Ordered list of row IDs in the sheet."

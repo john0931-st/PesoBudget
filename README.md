@@ -24,9 +24,14 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
 ## Latest Releases (Auto-Updated)
 
 <!-- AUTO-RELEASE-START -->
-**Current Version:** `v2.16.0` (2026-12-13 · 2:07 PM PHT) — *Workspace & Navigation & Sheets & Templates Improvements*
+**Current Version:** `v2.17.0` (2026-12-22 · 6:01 PM PHT) — *Sheets & Templates & Workspace & Navigation Improvements*
 
-- **v2.16.0** (2026-12-13 · 2:07 PM PHT) — **Workspace & Navigation & Sheets & Templates Improvements**
+- **v2.17.0** (2026-12-22 · 6:01 PM PHT) — **Sheets & Templates & Workspace & Navigation Improvements**
+  - Adjusted Sheet Tabs popup bounds and mobile browser safe-area spacing.
+  - Updated Main Workspace cloud synchronization and offline handling.
+  - Updated searchable User Manual (PDF) with visual diagrams and documentation (Arrange / Reorder Sheet Tabs).
+  - Updated Formula Editor styling and Light/Dark theme appearance ("Total (Bills + Savings):", "Salary - Total").
+- **v2.16.0** (2026-12-22 · 5:56 PM PHT) — **Workspace & Navigation & Sheets & Templates Improvements**
   - Adjusted Main Workspace popup bounds and mobile browser safe-area spacing.
   - Updated New Sheet Creator styling and Light/Dark theme appearance.
   - Updated Sheet Storage & Templates functionality and layout.
@@ -41,11 +46,6 @@ An offline-ready spreadsheet and personal budget workbook built specifically for
   - Updated Main Workspace styling and Light/Dark theme appearance.
   - Updated Budget Table functionality and layout.
   - Updated Sheet Tabs styling and Light/Dark theme appearance ("Open Monthly Summary", "Monthly Summary").
-- **v2.13.0** (2026-12-01 · 7:29 PM PHT) — **PWA & Assets & Security & Auth Improvements**
-  - Updated PWA & Public Assets computations and financial logic ("Basic Google Account Identity", "Optional Gmail Send Permission").
-  - Updated Cloud Backup & Auth functionality and layout.
-  - Updated PWA & Public Assets cloud synchronization and offline handling.
-  - Updated Main Workspace cloud synchronization and offline handling.
 <!-- AUTO-RELEASE-END -->
 
 ---

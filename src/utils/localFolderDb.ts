@@ -19,6 +19,7 @@ import {
   type EncryptedEnvelope,
 } from './portableCrypto';
 import { parseJSONBackup } from './importer';
+import { normalizeMonthsTabOrder } from './computation';
 
 export interface DatabaseFilesSnapshot {
   sheetsJson: string;
@@ -94,12 +95,16 @@ export function buildOrganizedDatabaseFiles(params: {
     lastBackupTime: securityProfile.lastBackupTime || null,
   };
 
+  const orderedMonths = normalizeMonthsTabOrder(months, { stampMissing: true });
+  const sheetOrder = Object.keys(orderedMonths);
+
   const sheetsPayload = {
     schemaVersion: 1,
     updatedAt: now,
     activeMonthId: currentActiveId,
-    monthsCount: Object.keys(months).length,
-    months,
+    monthsCount: sheetOrder.length,
+    sheetOrder,
+    months: orderedMonths,
   };
 
   const yearsPayload = {
@@ -133,7 +138,8 @@ export function buildOrganizedDatabaseFiles(params: {
     schemaVersion: 2,
     updatedAt: now,
     activeMonthId: currentActiveId,
-    months,
+    sheetOrder,
+    months: orderedMonths,
     years,
     changeLogs,
     offlineQueue,
@@ -207,12 +213,16 @@ export async function buildOrganizedDatabaseFilesAsync(params: {
     lastBackupTime: securityProfile.lastBackupTime || null,
   };
 
+  const orderedMonths = normalizeMonthsTabOrder(months, { stampMissing: true });
+  const sheetOrder = Object.keys(orderedMonths);
+
   const sheetsPayload = {
     schemaVersion: 1,
     updatedAt: now,
     activeMonthId: currentActiveId,
-    monthsCount: Object.keys(months).length,
-    months,
+    monthsCount: sheetOrder.length,
+    sheetOrder,
+    months: orderedMonths,
   };
 
   const yearsPayload = {
@@ -246,7 +256,8 @@ export async function buildOrganizedDatabaseFilesAsync(params: {
     schemaVersion: 2,
     updatedAt: now,
     activeMonthId: currentActiveId,
-    months,
+    sheetOrder,
+    months: orderedMonths,
     years,
     changeLogs,
     offlineQueue,
@@ -579,12 +590,16 @@ export function downloadAllInOneDatabaseJson(params: {
     lastBackupTime: securityProfile.lastBackupTime || null,
   };
 
+  const orderedMonths = normalizeMonthsTabOrder(months, { stampMissing: true });
+  const sheetOrder = Object.keys(orderedMonths);
+
   const allInOnePayload = {
     appName: 'PesoBudget',
     schemaVersion: 2,
     updatedAt: now,
     activeMonthId: currentActiveId,
-    months,
+    sheetOrder,
+    months: orderedMonths,
     years,
     changeLogs,
     offlineQueue,

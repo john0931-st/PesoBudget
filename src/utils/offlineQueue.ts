@@ -20,7 +20,8 @@ export type OfflineActionType =
   | 'remarks_change'
   | 'item_add'
   | 'item_remove'
-  | 'row_reorder';
+  | 'row_reorder'
+  | 'sheet_reorder';
 
 export interface OfflineChangeItem {
   id: string;
@@ -68,6 +69,7 @@ const ACTION_LABEL_MAP: Record<OfflineActionType, string> = {
   item_add: 'Item Added',
   item_remove: 'Item Removed',
   row_reorder: 'Row Reordered',
+  sheet_reorder: 'Tabs Reordered',
 };
 
 /**

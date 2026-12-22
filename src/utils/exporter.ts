@@ -2,6 +2,7 @@ import { MonthData } from '../types/budget';
 import { INITIAL_ROW_ORDER } from './storage';
 import { getActiveCurrencyConfig } from './currency';
 import { computeOverallWorkbookData, groupSheetsByCalendarMonth } from './monthGrouping';
+import { normalizeMonthsTabOrder } from './computation';
 
 /**
  * Exports a single month to CSV
@@ -44,9 +45,9 @@ export function exportMonthToCSV(month: MonthData): void {
   // Summary section
   lines.push('');
   lines.push('"SUMMARY & FORMULAS"');
-  lines.push(`"Total (All Expenses)","${rows['total']?.monthly.value.toFixed(2)}","${rows['total']?.cutoff15th.value.toFixed(2)}"`);
+  lines.push(`"Total (Expenses + MP2 + GoTyme)","${rows['total']?.monthly.value.toFixed(2)}","${rows['total']?.cutoff15th.value.toFixed(2)}"`);
   lines.push(`"Salary (Base + Carried Prev)","${rows['salary']?.monthly.value.toFixed(2)}","${rows['salary']?.cutoff15th.value.toFixed(2)}"`);
-  lines.push(`"Balance ((Salary - Total) - (MP2 + Gotyme))","${rows['balance']?.monthly.value.toFixed(2)}","${rows['balance']?.cutoff15th.value.toFixed(2)}"`);
+  lines.push(`"Balance (Salary - Total)","${rows['balance']?.monthly.value.toFixed(2)}","${rows['balance']?.cutoff15th.value.toFixed(2)}"`);
 
   triggerDownload(
     lines.join('\n'),
@@ -102,13 +103,16 @@ export function exportAllMonthsToCSV(months: Record<string, MonthData>, yearLabe
  * Exports complete backup in JSON format
  */
 export function exportAllMonthsToJSON(months: Record<string, MonthData>, yearLabel?: number): void {
+  const orderedMonths = normalizeMonthsTabOrder(months, { stampMissing: true });
+  const sheetOrder = Object.keys(orderedMonths);
   const payload = {
-    version: '1.0',
+    version: '1.1',
     exportedAt: new Date().toISOString(),
     ...(yearLabel ? { year: yearLabel } : {}),
     currency: getActiveCurrencyConfig().code,
-    monthsCount: Object.keys(months).length,
-    months,
+    monthsCount: sheetOrder.length,
+    sheetOrder,
+    months: orderedMonths,
   };
 
   const jsonStr = JSON.stringify(payload, null, 2);
@@ -194,11 +198,11 @@ export function exportSummaryToCSV(months: Record<string, MonthData>, yearLabel?
 
   lines.push('"PAGE 1: OVERALL FINANCIAL SNAPSHOT & KEY METRICS"');
   lines.push(`"Metric","Amount (${currencyCode})","Description"`);
-  lines.push(`"Total Monthly Bills","${Math.abs(combined.totalExpenses).toFixed(2)}","House, utilities, loans & ${combined.rowLabels.lazada}"`);
+  lines.push(`"Total (Bills + Savings)","${Math.abs(combined.totalExpenses).toFixed(2)}","Bills, ${combined.rowLabels.lazada}, ${combined.rowLabels.mp2} & ${combined.rowLabels.gotyme}"`);
   lines.push(`"Cash & Utility Bills","${combined.plannedMetrobank.toFixed(2)}","House, utilities, loans, food & regular bills"`);
   lines.push(`"Online Shopping (${combined.rowLabels.lazada})","${combined.plannedQrPh.toFixed(2)}","Online shopping & digital bills"`);
   lines.push(`"Total Gross Salary","${combined.salaryVal.toFixed(2)}","Total earnings across cutoffs"`);
-  lines.push(`"Net Surplus / Ending Balance","${combined.balanceVal.toFixed(2)}","Salary - Total Outflow"`);
+  lines.push(`"Net Surplus / Ending Balance","${combined.balanceVal.toFixed(2)}","Salary - Total (Total includes MP2 & GoTyme)"`);
   lines.push(`"Pag-IBIG MP2 Government Savings","${Math.abs(combined.governmentSavings).toFixed(2)}","Locked government sovereign savings"`);
   lines.push(`"GoTyme Personal Stash","${combined.gotymeVal.toFixed(2)}","Liquid emergency & personal savings"`);
   lines.push(`"Personal Savings (GoTyme + Balance)","${combined.personalSavings.toFixed(2)}","Total liquid personal reserve"`);
@@ -214,8 +218,9 @@ export function exportSummaryToCSV(months: Record<string, MonthData>, yearLabel?
 
   lines.push('"PAGE 3: EXPENSE CATEGORY BREAKDOWN"');
   lines.push(`"Category","Amount (${currencyCode})","Share of Total Bills (%)"`);
+  const billsBase = combined.plannedMetrobank + combined.plannedQrPh;
   combined.expenseCategories.forEach((cat) => {
-    const pct = combined.totalExpenses > 0 ? (cat.amount / combined.totalExpenses) * 100 : 0;
+    const pct = billsBase > 0 ? (cat.amount / billsBase) * 100 : 0;
     lines.push(`"${cat.label}","${cat.amount.toFixed(2)}","${pct.toFixed(1)}%"`);
   });
   lines.push('');
@@ -224,7 +229,7 @@ export function exportSummaryToCSV(months: Record<string, MonthData>, yearLabel?
   lines.push(`"Channel","Amount (${currencyCode})","Description"`);
   lines.push(`"Cash & Utility Bills","${combined.plannedMetrobank.toFixed(2)}","Regular household, loan & utility bills"`);
   lines.push(`"Online Shopping (${combined.rowLabels.lazada})","${combined.plannedQrPh.toFixed(2)}","Online shopping & digital checkouts"`);
-  lines.push(`"Total Bills","${(combined.plannedMetrobank + combined.plannedQrPh).toFixed(2)}","Sum of all expense bills"`);
+  lines.push(`"Total Bills","${billsBase.toFixed(2)}","Sum of all expense bills"`);
   lines.push('');
 
   lines.push('"PAGE 5: EXECUTIVE SAVINGS & STASH BREAKDOWN"');
@@ -239,7 +244,7 @@ export function exportSummaryToCSV(months: Record<string, MonthData>, yearLabel?
   lines.push('"PAGE 6: CASH FLOW WATERFALL & NET POSITION"');
   lines.push(`"Flow Item","Amount (${currencyCode})","Net Effect"`);
   lines.push(`"(+) Total Annual Salary","${combined.salaryVal.toFixed(2)}","Inflow"`);
-  lines.push(`"(-) Total Expense Bills","${(-Math.abs(combined.totalExpenses)).toFixed(2)}","Outflow"`);
+  lines.push(`"(-) Total Expense Bills","${(-Math.abs(billsBase)).toFixed(2)}","Outflow"`);
   lines.push(`"(-) Pag-IBIG MP2 Government Savings","${(-Math.abs(combined.governmentSavings)).toFixed(2)}","Savings Allocation"`);
   lines.push(`"(=) Net Personal Savings (GoTyme + Balance)","${combined.personalSavings.toFixed(2)}","Final Net Position"`);
   lines.push('');

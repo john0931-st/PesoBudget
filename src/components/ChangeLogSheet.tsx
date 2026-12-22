@@ -139,6 +139,7 @@ export const ChangeLogSheet: React.FC<ChangeLogSheetProps> = ({
         );
       case 'sheet_create':
       case 'sheet_duplicate':
+      case 'sheet_reorder':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
             <Layers className="w-3 h-3 text-teal-500 dark:text-teal-400" />
@@ -304,6 +305,7 @@ export const ChangeLogSheet: React.FC<ChangeLogSheetProps> = ({
               <option value="sheet_create">Sheet Created</option>
               <option value="sheet_rename">Sheet Renamed</option>
               <option value="sheet_duplicate">Sheet Duplicated</option>
+              <option value="sheet_reorder">Tabs Reordered</option>
               <option value="sheet_delete">Sheet Deleted</option>
             </select>
           </div>

@@ -104,7 +104,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Budget Sheet',
       title: 'Payroll, Totals & Auto Comparison Remarks',
       whatItDoes:
-        'Combines base pay and carryover balance, deducts Total Bills, locked MP2, and withdrawable savings, and compares Total, SALARY, and BALANCE against your previous sheet.',
+        'Includes Bills, locked MP2, and withdrawable savings inside TOTAL, computes BALANCE = SALARY - TOTAL, and compares Total, SALARY, and BALANCE against your previous sheet.',
       whatYouCanDo:
         'Tap Total, SALARY, or BALANCE under Monthly/Kinsenas and pick fx Edit for formulas (or Breakdown on SALARY). If extra buttons extend past the edge, watch the swipe animation and tap or swipe the » / « arrows inside the bar.',
       preferredPlacement: 'top',
@@ -113,11 +113,11 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       id: 'sheet-bottom-dock',
       targetId: 'coach-sheet-bottom-tabs',
       viewLabel: 'Budget Sheet',
-      title: 'Cutoff Tabs, Add Sheet, Summary & Log',
+      title: 'Cutoff Tabs, Arrange Order, Add Sheet & Log',
       whatItDoes:
-        'Switches between your monthly sheets (keeping copied cells ready to paste), lets you add new cutoff sheets anytime via + Add Sheet, and opens Summary & Graphs or Change Log.',
+        'Switches between your monthly sheets (keeping copied cells ready to paste), lets you add sheets via + Add Sheet, reorder tabs via the Arrange Tabs popup, and open Summary & Graphs or Change Log.',
       whatYouCanDo:
-        `Copy cells on one sheet, tap + Add Sheet or another sheet tab here, select a destination cell, and click the top-right Paste icon (${PLATFORM_SHORTCUTS.paste}). Open Summary & Graphs or Change Log anytime for their own guided tips.`,
+        `Tap the Arrange icon (or a tab's 3-dot menu -> Arrange Tabs) to drag, use arrows, or Sort by Date. Backups and restores (Cloud, JSON & Folder Sync) keep your exact tab order, formulas, notes, merges, and row/column layout intact. Copy cells here, switch tabs, and tap Paste (${PLATFORM_SHORTCUTS.paste}) anytime.`,
       preferredPlacement: 'top',
     },
   ],
@@ -139,7 +139,7 @@ export const COACH_STEPS_BY_SCOPE: Record<CoachScopeKey, CoachStep[]> = {
       viewLabel: 'Summary & Graphs · Page 1',
       title: 'Live Multi-Sheet KPI Cards',
       whatItDoes:
-        'Aggregates your active month into Total Bills, Cash & Utility Bills, Online Shopping, Locked Savings, and Liquid Reserve.',
+        'Aggregates your active month into Total Allocation (Bills + MP2 + GoTyme), Cash & Utility Bills, Online Shopping, Locked Savings, and Liquid Reserve.',
       whatYouCanDo:
         'Any row labels you rename on the Budget Sheet automatically update across these summary cards.',
       preferredPlacement: 'bottom',

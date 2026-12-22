@@ -35,6 +35,7 @@ import type {
   UserSuggestionRecord,
 } from '../types/budget';
 import { getCloudBackups, saveCloudBackups } from './securityService';
+import { normalizeMonthsTabOrder } from '../utils/computation';
 
 export const ADMIN_EMAIL = 'archiejp21@gmail.com';
 
@@ -92,6 +93,14 @@ function sanitizeMonthPayload(month: MonthData, ownerUid: string) {
   };
 
   if (safeTitle !== undefined) base.sheetTitle = safeTitle;
+  if (
+    typeof month.sortOrder === 'number' &&
+    Number.isFinite(month.sortOrder) &&
+    month.sortOrder >= -1000 &&
+    month.sortOrder <= 10000
+  ) {
+    base.sortOrder = Math.round(month.sortOrder);
+  }
   if (safeRowOrder !== undefined) base.rowOrder = safeRowOrder;
   if (month.columnHeaders !== undefined) {
     base.columnHeaders = stripUndefined(month.columnHeaders);
@@ -761,6 +770,7 @@ export async function syncAllMonthsToFirestore(
           updatedAt: serverTimestamp(),
         };
         if (payload.sheetTitle !== undefined) updateFields.sheetTitle = payload.sheetTitle;
+        if (payload.sortOrder !== undefined) updateFields.sortOrder = payload.sortOrder;
         if (payload.rowOrder !== undefined) updateFields.rowOrder = payload.rowOrder;
         if (payload.columnHeaders !== undefined) {
           updateFields.columnHeaders = payload.columnHeaders;
@@ -824,6 +834,7 @@ export async function fetchSheetsFromFirestore(uid: string): Promise<Record<stri
         name: String(data.name || monthId),
         sheetTitle: data.sheetTitle ? String(data.sheetTitle) : undefined,
         year: typeof data.year === 'number' ? data.year : undefined,
+        sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : undefined,
         rowOrder: Array.isArray(data.rowOrder) ? (data.rowOrder as string[]) : undefined,
         salaryBreakdown: data.salaryBreakdown as MonthData['salaryBreakdown'],
         rows: data.rows as MonthData['rows'],
@@ -831,7 +842,7 @@ export async function fetchSheetsFromFirestore(uid: string): Promise<Record<stri
         updatedAt: String(data.clientUpdatedAt || new Date().toISOString()),
       };
     });
-    return result;
+    return normalizeMonthsTabOrder(result, { stampMissing: false });
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, sheetsPath);
   }
@@ -858,6 +869,7 @@ export function subscribeToUserSheets(
           name: String(data.name || monthId),
           sheetTitle: data.sheetTitle ? String(data.sheetTitle) : undefined,
           year: typeof data.year === 'number' ? data.year : undefined,
+          sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : undefined,
           rowOrder: Array.isArray(data.rowOrder) ? (data.rowOrder as string[]) : undefined,
           salaryBreakdown: data.salaryBreakdown as MonthData['salaryBreakdown'],
           rows: data.rows as MonthData['rows'],
@@ -867,7 +879,7 @@ export function subscribeToUserSheets(
       });
 
       if (Object.keys(remoteMonths).length > 0) {
-        onSheetsUpdate(remoteMonths);
+        onSheetsUpdate(normalizeMonthsTabOrder(remoteMonths, { stampMissing: false }));
       }
     },
     (err) => {
@@ -899,14 +911,16 @@ export async function createFirebaseBackupSnapshot(
   const isAndroid = typeof navigator !== 'undefined' && /Android|Mobile/i.test(navigator.userAgent);
   const deviceInfo = isAndroid ? 'Android / Mobile' : 'Chrome Web / Desktop';
 
+  const orderedMonths = normalizeMonthsTabOrder(months, { stampMissing: true });
   const sanitizedMap: Record<string, unknown> = {};
-  for (const month of Object.values(months)) {
+  for (const month of Object.values(orderedMonths)) {
     const { safeId, payload } = sanitizeMonthPayload(month, uid);
     sanitizedMap[safeId] = {
       id: payload.id,
       name: payload.name,
       ...(payload.sheetTitle !== undefined ? { sheetTitle: payload.sheetTitle } : {}),
       year: payload.year,
+      ...(payload.sortOrder !== undefined ? { sortOrder: payload.sortOrder } : {}),
       ...(payload.rowOrder !== undefined ? { rowOrder: payload.rowOrder } : {}),
       salaryBreakdown: payload.salaryBreakdown,
       rows: payload.rows,
@@ -920,8 +934,8 @@ export async function createFirebaseBackupSnapshot(
       ownerUid: uid,
       id: backupId,
       deviceInfo: deviceInfo.slice(0, 120),
-      monthsCount: Object.keys(months).length,
-      version: '2026.1',
+      monthsCount: Object.keys(orderedMonths).length,
+      version: '2026.2',
       data: sanitizedMap,
       createdAt: serverTimestamp(),
     });
@@ -934,9 +948,9 @@ export async function createFirebaseBackupSnapshot(
     id: backupId,
     timestamp,
     deviceInfo,
-    monthsCount: Object.keys(months).length,
-    data: JSON.parse(JSON.stringify(months)),
-    version: '2026.1',
+    monthsCount: Object.keys(orderedMonths).length,
+    data: JSON.parse(JSON.stringify(orderedMonths)),
+    version: '2026.2',
   };
 
   const existingLocal = getCloudBackups();
@@ -966,6 +980,8 @@ export async function fetchFirebaseBackups(uid: string): Promise<CloudBackupReco
       } else if (typeof d.createdAt === 'string') {
         ts = d.createdAt;
       }
+      const rawData = (d.data || {}) as Record<string, MonthData>;
+      const orderedData = normalizeMonthsTabOrder(rawData, { stampMissing: false });
       return {
         id: String(d.id || docSnap.id),
         timestamp: ts,
@@ -973,9 +989,9 @@ export async function fetchFirebaseBackups(uid: string): Promise<CloudBackupReco
         monthsCount:
           typeof d.monthsCount === 'number'
             ? d.monthsCount
-            : Object.keys((d.data as Record<string, unknown>) || {}).length,
-        data: (d.data || {}) as Record<string, MonthData>,
-        version: String(d.version || '2026.1'),
+            : Object.keys(orderedData).length,
+        data: orderedData,
+        version: String(d.version || '2026.2'),
       };
     });
 

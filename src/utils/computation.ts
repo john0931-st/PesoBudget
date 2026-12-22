@@ -12,6 +12,8 @@ export const EXPENSE_SOURCE_ROW_IDS: string[] = [
   'mobile_load',
   'others',
   'lazada',
+  'mp2',
+  'gotyme',
 ];
 
 export const EXPENSE_DROPDOWN_ROW_IDS: string[] = [
@@ -360,7 +362,7 @@ export function recalculateMonthData(
   const updatedRows: Record<RowId, BudgetRowState> = { ...cleaned.rows };
   const colOrder = getEffectiveColumnOrderForMonth(cleaned);
 
-  // 1. Sync newly-merged expense rows (e.g., Others, Lazada) and sum ALL expense rows into TOTAL
+  // 1. Sync newly-merged expense/savings rows (e.g., Others, Lazada, MP2, GoTyme) and sum into TOTAL
   let totalMonthly = 0;
   let totalKinsenas = 0;
   const totalTermsMonthly: number[] = [];
@@ -504,7 +506,7 @@ export function recalculateMonthData(
     };
   }
 
-  // 3. Calculate Balance: (Salary - Total) - (MP2 + GoTyme)
+  // 3. Calculate Balance: Salary - Total (Total already includes MP2 + GoTyme)
   if (updatedRows['mp2']) {
     updatedRows['mp2'] = syncMergedCellPair('mp2', updatedRows['mp2'], colOrder);
   }
@@ -512,14 +514,8 @@ export function recalculateMonthData(
     updatedRows['gotyme'] = syncMergedCellPair('gotyme', updatedRows['gotyme'], colOrder);
   }
 
-  const mp2Monthly = updatedRows['mp2']?.monthly?.value || 0;
-  const mp2Kinsenas = updatedRows['mp2']?.cutoff15th?.value || 0;
-
-  const gotymeMonthly = updatedRows['gotyme']?.monthly?.value || 0;
-  const gotymeKinsenas = updatedRows['gotyme']?.cutoff15th?.value || 0;
-
-  let balanceMonthly = roundCurrency((salaryMonthly - totalMonthly) - (mp2Monthly + gotymeMonthly));
-  let balanceKinsenas = roundCurrency((salaryKinsenas - totalKinsenas) - (mp2Kinsenas + gotymeKinsenas));
+  let balanceMonthly = roundCurrency(salaryMonthly - totalMonthly);
+  let balanceKinsenas = roundCurrency(salaryKinsenas - totalKinsenas);
 
   const customBalMonthly = updatedRows['balance']?.monthly?.rawInput;
   if (customBalMonthly && customBalMonthly.startsWith('=')) {
@@ -619,3 +615,67 @@ export function recalculateWorkbookMonths(
   }
   return result;
 }
+
+/**
+ * Preserves and normalizes sheet tab ordering (sortOrder) across backups, restores,
+ * Firestore sync, and reloads without disturbing custom rowOrder, columnHeaders,
+ * mergedRanges, formulas, or cell notes.
+ */
+export function normalizeMonthsTabOrder(
+  months: Record<string, MonthData>,
+  options?: { explicitOrder?: string[]; stampMissing?: boolean }
+): Record<string, MonthData> {
+  const entries = Object.entries(months || {}).filter(([, sheet]) => Boolean(sheet));
+  if (entries.length === 0) return {};
+
+  const explicitIndex = new Map<string, number>();
+  if (Array.isArray(options?.explicitOrder)) {
+    options.explicitOrder.forEach((id, idx) => {
+      if (typeof id === 'string' && !explicitIndex.has(id)) {
+        explicitIndex.set(id, idx);
+      }
+    });
+  }
+
+  const hasAnyExplicit = explicitIndex.size > 0;
+  const indexed = entries.map(([key, sheet], originalIdx) => {
+    const orderFromExplicit = hasAnyExplicit
+      ? explicitIndex.get(key) ?? explicitIndex.get(sheet.id)
+      : undefined;
+    const hasNumericSort = typeof sheet.sortOrder === 'number' && Number.isFinite(sheet.sortOrder);
+    const effectiveOrder =
+      orderFromExplicit !== undefined
+        ? orderFromExplicit
+        : hasNumericSort
+          ? (sheet.sortOrder as number)
+          : originalIdx;
+    return { key, sheet, originalIdx, effectiveOrder, hasNumericSort, orderFromExplicit };
+  });
+
+  indexed.sort((a, b) => {
+    if (a.effectiveOrder !== b.effectiveOrder) return a.effectiveOrder - b.effectiveOrder;
+    return a.originalIdx - b.originalIdx;
+  });
+
+  const shouldStamp = options?.stampMissing !== false;
+  const yearCounters = new Map<number, number>();
+  const result: Record<string, MonthData> = {};
+
+  for (const item of indexed) {
+    const yr = typeof item.sheet.year === 'number' ? item.sheet.year : 2026;
+    const nextPos = yearCounters.get(yr) ?? 0;
+    yearCounters.set(yr, nextPos + 1);
+
+    if (shouldStamp && (!item.hasNumericSort || item.orderFromExplicit !== undefined)) {
+      result[item.key] = {
+        ...item.sheet,
+        sortOrder: item.orderFromExplicit !== undefined ? item.orderFromExplicit : nextPos,
+      };
+    } else {
+      result[item.key] = item.sheet;
+    }
+  }
+
+  return result;
+}
+

@@ -3,6 +3,7 @@ import {
   recalculateMonthData,
   recalculateWorkbookMonths,
   stripObsoleteSummaryRows,
+  normalizeMonthsTabOrder,
 } from './computation';
 import {
   decryptStorageValueIfEncrypted,
@@ -140,7 +141,7 @@ export const ROW_CONFIG: Record<
   },
   total: {
     label: 'TOTAL',
-    description: 'Auto-computed sum of all expense items',
+    description: 'Auto-computed sum of all expenses, MP2, and GoTyme',
     rowType: 'grand_total',
     remarksType: 'auto',
   },
@@ -152,7 +153,7 @@ export const ROW_CONFIG: Record<
   },
   balance: {
     label: 'BALANCE',
-    description: 'Formula: (Salary - Total) - (MP2 + Gotyme)',
+    description: 'Formula: SALARY - TOTAL (TOTAL includes MP2 & GoTyme)',
     rowType: 'balance',
     remarksType: 'auto',
   },
@@ -777,7 +778,9 @@ export function loadSavedMonths(): Record<string, MonthData> {
         }
         result[key] = monthObj;
       }
-      const recalculatedResult = recalculateWorkbookMonths(result);
+      const recalculatedResult = normalizeMonthsTabOrder(recalculateWorkbookMonths(result), {
+        stampMissing: false,
+      });
       const needsEncryptionMigration =
         decrypted.status === 'plaintext' &&
         isPortableLockConfigured() &&

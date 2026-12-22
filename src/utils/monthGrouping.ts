@@ -401,8 +401,9 @@ export function computeCombinedMonthData(
   const personalSavings = gotymeVal + balanceVal;
   const totalCombinedSavings = governmentSavings + personalSavings;
 
+  const plannedBillsTotal = plannedMetrobank + plannedQrPh;
   const settlementPercent =
-    totalExpenses > 0 ? Math.round((settledAmount / totalExpenses) * 100) : 0;
+    plannedBillsTotal > 0 ? Math.min(100, Math.round((settledAmount / plannedBillsTotal) * 100)) : 0;
   const savingsRate =
     salaryVal > 0 ? Math.round((totalCombinedSavings / salaryVal) * 100) : 0;
   const govSavingsRate =

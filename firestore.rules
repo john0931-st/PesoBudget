@@ -100,6 +100,7 @@ service cloud.firestore {
           'name',
           'sheetTitle',
           'year',
+          'sortOrder',
           'rowOrder',
           'salaryBreakdown',
           'rows',
@@ -123,6 +124,7 @@ service cloud.firestore {
         && data.year is number
         && data.year >= 2000
         && data.year <= 2100
+        && (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= -1000 && data.sortOrder <= 10000))
         && (!('rowOrder' in data) || (
           data.rowOrder is list
           && data.rowOrder.size() <= 100
@@ -246,6 +248,7 @@ service cloud.firestore {
             'name',
             'sheetTitle',
             'year',
+            'sortOrder',
             'rowOrder',
             'salaryBreakdown',
             'rows',

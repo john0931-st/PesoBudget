@@ -247,7 +247,8 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
         .replace(/\s*\(Online Bill\)/i, '')
         .replace(/\s*online bill/i, '')
         .trim();
-      const percentage = totalExpenses > 0 ? item.amount / totalExpenses : 0;
+      const donutDenominator = plannedTotal > 0 ? plannedTotal : totalExpenses;
+      const percentage = donutDenominator > 0 ? item.amount / donutDenominator : 0;
       const angle = percentage * 360;
       const startAngle = currentAngle;
       const endAngle = currentAngle + angle;
@@ -357,14 +358,14 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
               data-coach-target="coach-charts-kpi-grid"
               className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 lg:gap-3 shrink-0"
             >
-              {/* 1. Total Bills */}
+              {/* 1. Total Allocation (Bills + MP2 + GoTyme) */}
               <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 sm:p-3 lg:p-4 flex flex-col justify-between space-y-1">
-                <span className="text-[11px] lg:text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Total Monthly Bills</span>
+                <span className="text-[11px] lg:text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Total Monthly Allocation</span>
                 <div className="font-mono text-base sm:text-lg lg:text-xl xl:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                   {formatPHP(Math.abs(totalExpenses))}
                 </div>
                 <span className="text-[11px] lg:text-xs text-slate-500 dark:text-slate-400 block truncate">
-                  House, utilities, loans & {lazadaLabel}
+                  Bills, {lazadaLabel}, {mp2Label} &amp; {gotymeLabel}
                 </span>
               </div>
 
@@ -454,8 +455,8 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
               <div className="w-full h-3 lg:h-3.5 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden flex shadow-inner">
                 <div
                   className="h-full bg-rose-500 transition-all duration-300"
-                  style={{ width: `${salaryVal > 0 ? Math.min(100, (Math.abs(totalExpenses) / salaryVal) * 100) : 0}%` }}
-                  title={`Bills: ${formatPHP(Math.abs(totalExpenses))}`}
+                  style={{ width: `${salaryVal > 0 ? Math.min(100, (Math.abs(plannedTotal) / salaryVal) * 100) : 0}%` }}
+                  title={`Bills: ${formatPHP(Math.abs(plannedTotal))}`}
                 />
                 <div
                   className="h-full bg-amber-500 transition-all duration-300"
@@ -482,7 +483,7 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                     <span className="text-slate-600 dark:text-slate-300 font-sans truncate">Bills & Loans:</span>
                   </div>
                   <span className="font-bold text-rose-700 dark:text-rose-400 shrink-0">
-                    {salaryVal > 0 ? Math.round((Math.abs(totalExpenses) / salaryVal) * 100) : 0}%
+                    {salaryVal > 0 ? Math.round((Math.abs(plannedTotal) / salaryVal) * 100) : 0}%
                   </span>
                 </div>
                 <div className="flex items-center justify-between bg-white dark:bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -663,7 +664,7 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                     {tableTitle} - Expense Category Share
                   </h3>
                   <p className="text-xs lg:text-sm text-slate-500 dark:text-slate-400">
-                    Category percentage breakdown (100% = {formatPHP(totalExpenses)}) · {lazadaLabel} is the bill; {qrLabel} is its payment channel
+                    Category percentage breakdown (100% = {formatPHP(plannedTotal > 0 ? plannedTotal : totalExpenses)}) · {lazadaLabel} is the bill; {qrLabel} is its payment channel
                   </p>
                 </div>
                 <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md">
@@ -1133,9 +1134,9 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                   <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-2.5 lg:p-3.5 flex flex-col justify-between">
                     <span className="text-[11px] lg:text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wide">2. Total Bills</span>
                     <div className="font-mono text-sm lg:text-base xl:text-lg font-extrabold text-rose-950 dark:text-rose-200 my-0.5 tabular-nums">
-                      {formatPHP(Math.abs(totalExpenses))}
+                      {formatPHP(Math.abs(plannedTotal))}
                     </div>
-                    <span className="text-[11px] lg:text-xs text-rose-700 dark:text-rose-400/80">Rent, utilities, food & loans</span>
+                    <span className="text-[11px] lg:text-xs text-rose-700 dark:text-rose-400/80">Rent, utilities, food &amp; loans</span>
                   </div>
 
                   <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl p-2.5 lg:p-3.5 flex flex-col justify-between">
@@ -1195,7 +1196,7 @@ export const DataVisualization: React.FC<DataVisualizationProps> = ({
                       {formatPHP(balanceVal)}
                     </div>
                     <div className="text-xs text-emerald-700/90 dark:text-emerald-300/80 font-sans">
-                      Formula: ({salaryLabel} - Total Bills) - ({mp2Label} + {gotymeLabel})
+                      Formula: {salaryLabel} - TOTAL (Bills + {mp2Label} + {gotymeLabel})
                     </div>
                   </div>
                 </div>

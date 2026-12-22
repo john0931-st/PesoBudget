@@ -1,18 +1,22 @@
 /**
  * @file MonthSheetTabs.tsx
  * @description Excel / Google Sheets style bottom tabs for switching between budget months in PesoBudget.
- * 
+ *
  * Features:
- * - When clicking a sheet tab, an interactive popup menu appears offering:
+ * - Per-tab 3-dots popup menu:
  *   1. Edit Name (Rename Sheet)
  *   2. Duplicate Sheet
- *   3. Delete Sheet (with safe multi-sheet validation)
- * - Horizontal scrolling controls for extensive monthly histories.
- * - Quick "+ Add Sheet" button.
+ *   3. Arrange Tabs (opens reorder popup)
+ *   4. Delete Sheet (with safe multi-sheet validation)
+ * - Compact Arrange Sheets icon button in the dock when 2+ sheets exist.
+ * - Convenient Arrange Sheet Tabs popup supporting drag-and-drop, mobile-friendly Up/Down arrows,
+ *   and one-click Chronological Sort.
+ * - Horizontal scrolling controls and quick "+ Add Sheet" button.
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { MonthData } from '../types/budget';
+import { extractMonthKey } from '../utils/monthGrouping';
 import {
   Plus,
   ChevronLeft,
@@ -27,6 +31,11 @@ import {
   AlertTriangle,
   BarChart3,
   History,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
+  CalendarClock,
 } from 'lucide-react';
 
 interface MonthSheetTabsProps {
@@ -37,6 +46,7 @@ interface MonthSheetTabsProps {
   onRenameMonth: (monthId: string, newName: string) => void;
   onDuplicateMonth: (monthId: string) => void;
   onDeleteMonth: (monthId: string) => void;
+  onReorderMonths?: (orderedIds: string[]) => void;
   onOpenSummarySheet?: () => void;
   isSummaryActive?: boolean;
   onOpenChangeLog?: () => void;
@@ -52,6 +62,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
   onRenameMonth,
   onDuplicateMonth,
   onDeleteMonth,
+  onReorderMonths,
   onOpenSummarySheet,
   isSummaryActive,
   onOpenChangeLog,
@@ -71,6 +82,26 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
   const [popupMode, setPopupMode] = useState<'menu' | 'editing_name' | 'confirm_delete'>('menu');
   const [renameInput, setRenameInput] = useState('');
 
+  // Arrange Sheet Tabs popup state
+  const [isArrangeOpen, setIsArrangeOpen] = useState(false);
+  const [draftOrderIds, setDraftOrderIds] = useState<string[]>([]);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  const monthList = useMemo(() => {
+    return Object.values(months)
+      .map((m, idx) => ({ m, idx }))
+      .sort((a, b) => {
+        const orderA = typeof a.m.sortOrder === 'number' ? a.m.sortOrder : a.idx;
+        const orderB = typeof b.m.sortOrder === 'number' ? b.m.sortOrder : b.idx;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.idx - b.idx;
+      })
+      .map((item) => item.m);
+  }, [months]);
+
+  const targetMonth = menuTargetMonthId ? months[menuTargetMonthId] : null;
+
   // Close popup when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -87,12 +118,15 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
     };
   }, [menuTargetMonthId]);
 
-  // Close on Escape key
+  // Close popups on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuTargetMonthId(null);
         setPopupMode('menu');
+        setIsArrangeOpen(false);
+        setDraggedId(null);
+        setDragOverId(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -108,8 +142,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
     }
   };
 
-  // Ensure whichever tab is currently active (e.g., Summary, Change Log, or a month tab)
-  // stays inside the visible tab bar without resetting scroll back to the first sheet.
+  // Ensure whichever tab is currently active stays inside the visible tab bar.
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
@@ -141,9 +174,6 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
     }
   }, [activeMonthId, isSummaryActive, isChangeLogActive, isTableActive]);
 
-  const monthList = Object.values(months);
-  const targetMonth = menuTargetMonthId ? months[menuTargetMonthId] : null;
-
   /**
    * Opens the action popup for a sheet
    */
@@ -152,7 +182,6 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
     onSelectMonth(monthId);
 
     if (menuTargetMonthId === monthId) {
-      // Toggle off if already open
       setMenuTargetMonthId(null);
       setPopupMode('menu');
     } else {
@@ -162,9 +191,70 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
     }
   };
 
-  /**
-   * Handles Renaming
-   */
+  const handleOpenArrangeModal = () => {
+    setMenuTargetMonthId(null);
+    setPopupMode('menu');
+    setDraftOrderIds(monthList.map((m) => m.id));
+    setDraggedId(null);
+    setDragOverId(null);
+    setIsArrangeOpen(true);
+  };
+
+  const handleMoveDraftItem = (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= draftOrderIds.length || fromIndex === toIndex) return;
+    setDraftOrderIds((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  };
+
+  const handleSortChronologically = () => {
+    setDraftOrderIds((prev) => {
+      return [...prev].sort((idA, idB) => {
+        const mA = months[idA];
+        const mB = months[idB];
+        if (!mA || !mB) return 0;
+        const kA = extractMonthKey(mA);
+        const kB = extractMonthKey(mB);
+        if (kA.year !== kB.year) return kA.year - kB.year;
+        if (kA.monthIndex !== kB.monthIndex) return kA.monthIndex - kB.monthIndex;
+        // Keep 15th/mid-month before 30th/end-of-month
+        const nameA = (mA.name || '').toLowerCase();
+        const nameB = (mB.name || '').toLowerCase();
+        const isFirstA = /15|mid|cutoff\s*1|first/i.test(nameA);
+        const isFirstB = /15|mid|cutoff\s*1|first/i.test(nameB);
+        if (isFirstA !== isFirstB) return isFirstA ? -1 : 1;
+        return nameA.localeCompare(nameB);
+      });
+    });
+  };
+
+  const handleSaveOrder = () => {
+    if (onReorderMonths && draftOrderIds.length > 1) {
+      onReorderMonths(draftOrderIds);
+    }
+    setIsArrangeOpen(false);
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
+  const handleDropOnItem = (targetId: string) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const fromIndex = draftOrderIds.indexOf(draggedId);
+    const toIndex = draftOrderIds.indexOf(targetId);
+    if (fromIndex !== -1 && toIndex !== -1) {
+      handleMoveDraftItem(fromIndex, toIndex);
+    }
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
   const handleStartRename = () => {
     if (targetMonth) {
       setRenameInput(targetMonth.name);
@@ -181,9 +271,6 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
     }
   };
 
-  /**
-   * Handles Duplicating
-   */
   const handleDuplicate = () => {
     if (menuTargetMonthId) {
       onDuplicateMonth(menuTargetMonthId);
@@ -192,9 +279,6 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
     }
   };
 
-  /**
-   * Handles Deleting
-   */
   const handleConfirmDelete = () => {
     if (menuTargetMonthId) {
       onDeleteMonth(menuTargetMonthId);
@@ -202,6 +286,15 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
       setPopupMode('menu');
     }
   };
+
+  const canReorder = Boolean(onReorderMonths) && monthList.length > 1;
+  const orderChanged = useMemo(() => {
+    const originalIds = monthList.map((m) => m.id);
+    return (
+      originalIds.length === draftOrderIds.length &&
+      originalIds.some((id, idx) => id !== draftOrderIds[idx])
+    );
+  }, [monthList, draftOrderIds]);
 
   return (
     <div className="relative w-full mx-auto">
@@ -219,11 +312,13 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
               <span className="font-bold text-slate-900 dark:text-slate-100 truncate">{targetMonth.name}</span>
             </div>
             <button
+              type="button"
               onClick={() => {
                 setMenuTargetMonthId(null);
                 setPopupMode('menu');
               }}
               className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              aria-label="Close sheet menu"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -252,7 +347,28 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
                 <span>Duplicate Sheet</span>
               </button>
 
-              {/* Option 3: Delete Sheet */}
+              {/* Option 3: Arrange Tabs */}
+              {onReorderMonths && (
+                <button
+                  type="button"
+                  onClick={handleOpenArrangeModal}
+                  disabled={monthList.length <= 1}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-medium transition-colors text-left ${
+                    monthList.length <= 1
+                      ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                      : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
+                  }`}
+                  title={monthList.length <= 1 ? 'Add another sheet to arrange tabs' : 'Arrange tab order'}
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Arrange Tabs</span>
+                  {monthList.length <= 1 && (
+                    <span className="text-[10px] lg:text-xs text-slate-400 dark:text-slate-500 ml-auto">(Need 2+)</span>
+                  )}
+                </button>
+              )}
+
+              {/* Option 4: Delete Sheet */}
               <button
                 type="button"
                 onClick={() => setPopupMode('confirm_delete')}
@@ -342,6 +458,196 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
         </div>
       )}
 
+      {/* Arrange Sheet Tabs Popup Modal */}
+      {isArrangeOpen && (
+        <div
+          className="pb-modal-backdrop z-[95] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => {
+            setIsArrangeOpen(false);
+            setDraggedId(null);
+            setDragOverId(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Arrange Sheet Tabs"
+            className="pb-modal-card w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh] animate-in zoom-in-95 duration-150 font-sans"
+          >
+            {/* Modal Header */}
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <ArrowUpDown className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-tight truncate">
+                    Arrange Sheet Tabs
+                  </h2>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Drag items or use the arrows to reorder tabs
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsArrangeOpen(false);
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="Close arrange tabs popup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Utility Action Row */}
+            <div className="px-4 py-2 bg-slate-50/80 dark:bg-slate-950/50 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {draftOrderIds.length} sheet{draftOrderIds.length === 1 ? '' : 's'}
+              </span>
+              <button
+                type="button"
+                onClick={handleSortChronologically}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                title="Sort tabs chronologically by month and cutoff"
+              >
+                <CalendarClock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Sort by Date</span>
+              </button>
+            </div>
+
+            {/* Reorderable List */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-1.5 min-h-0">
+              {draftOrderIds.map((id, idx) => {
+                const sheet = months[id];
+                if (!sheet) return null;
+                const isFirst = idx === 0;
+                const isLast = idx === draftOrderIds.length - 1;
+                const isActiveSheet = id === activeMonthId;
+                const isDragged = draggedId === id;
+                const isOver = dragOverId === id && draggedId !== id;
+
+                return (
+                  <div
+                    key={id}
+                    draggable
+                    onDragStart={() => setDraggedId(id)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragOverId !== id) setDragOverId(id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverId === id) setDragOverId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleDropOnItem(id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-all select-none ${
+                      isDragged
+                        ? 'opacity-50 scale-[0.98] bg-slate-100 dark:bg-slate-800 border-amber-400 dark:border-amber-500'
+                        : isOver
+                          ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 dark:border-amber-400 ring-1 ring-amber-400/50'
+                          : isActiveSheet
+                            ? 'bg-orange-50/70 dark:bg-orange-950/25 border-orange-300 dark:border-orange-700/70'
+                            : 'bg-slate-50/80 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                    }`}
+                  >
+                    {/* Drag Handle */}
+                    <span
+                      className="text-slate-400 dark:text-slate-500 cursor-grab active:cursor-grabbing shrink-0"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="w-4 h-4" />
+                    </span>
+
+                    {/* Position Badge */}
+                    <span className="w-5 h-5 rounded-md bg-slate-200/90 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10.5px] font-mono font-bold inline-flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+
+                    {/* Sheet Name */}
+                    <span className="flex-1 min-w-0 truncate text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {sheet.name}
+                    </span>
+
+                    {isActiveSheet && (
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/40 px-1.5 py-0.5 rounded shrink-0">
+                        Active
+                      </span>
+                    )}
+
+                    {/* Mobile-Friendly Up / Down Controls */}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveDraftItem(idx, idx - 1)}
+                        disabled={isFirst}
+                        className={`w-7 h-7 rounded-lg inline-flex items-center justify-center border transition-colors ${
+                          isFirst
+                            ? 'text-slate-300 dark:text-slate-600 border-slate-200/60 dark:border-slate-800 cursor-not-allowed'
+                            : 'text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer'
+                        }`}
+                        title="Move up"
+                        aria-label={`Move ${sheet.name} up`}
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveDraftItem(idx, idx + 1)}
+                        disabled={isLast}
+                        className={`w-7 h-7 rounded-lg inline-flex items-center justify-center border transition-colors ${
+                          isLast
+                            ? 'text-slate-300 dark:text-slate-600 border-slate-200/60 dark:border-slate-800 cursor-not-allowed'
+                            : 'text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer'
+                        }`}
+                        title="Move down"
+                        aria-label={`Move ${sheet.name} down`}
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsArrangeOpen(false);
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveOrder}
+                disabled={!orderChanged}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Save Order</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Modern Sheet Dock Container */}
       <div
         data-coach-target="coach-sheet-bottom-tabs"
@@ -350,9 +656,11 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
         <div className="flex items-center gap-1.5">
           {/* Scroll controls (left) */}
           <button
+            type="button"
             onClick={() => scroll('left')}
             className="w-7 h-7 lg:w-8 lg:h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title="Scroll left"
+            aria-label="Scroll tabs left"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -412,7 +720,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
                         ? 'text-orange-700 dark:text-orange-300 hover:text-orange-900 dark:hover:text-orange-100 hover:bg-orange-500/20 dark:hover:bg-orange-500/30'
                         : 'text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-300/60 dark:hover:bg-slate-600/60'
                     }`}
-                    title="Sheet options: Rename, Duplicate, Delete"
+                    title="Sheet options: Rename, Duplicate, Arrange Tabs, Delete"
                   >
                     <MoreVertical className="w-3.5 h-3.5" />
                   </button>
@@ -456,6 +764,7 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
 
             {/* Plus Button to Add New Sheet */}
             <button
+              type="button"
               onClick={onAddNewMonth}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-dashed border-slate-300 dark:border-slate-600 font-semibold text-xs sm:text-[13px] lg:text-sm transition-colors cursor-pointer shrink-0"
               title="Add new sheet"
@@ -465,11 +774,26 @@ export const MonthSheetTabs: React.FC<MonthSheetTabsProps> = ({
             </button>
           </div>
 
+          {/* Quick Arrange Tabs Icon Button */}
+          {canReorder && (
+            <button
+              type="button"
+              onClick={handleOpenArrangeModal}
+              className="w-7 h-7 lg:w-8 lg:h-8 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/50 text-slate-500 dark:text-slate-400 hover:text-amber-700 dark:hover:text-amber-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              title="Arrange sheet tabs"
+              aria-label="Arrange sheet tabs"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
+            </button>
+          )}
+
           {/* Scroll controls (right) */}
           <button
+            type="button"
             onClick={() => scroll('right')}
             className="w-7 h-7 lg:w-8 lg:h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title="Scroll right"
+            aria-label="Scroll tabs right"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

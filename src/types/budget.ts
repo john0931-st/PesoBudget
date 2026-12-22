@@ -137,6 +137,8 @@ export interface MonthData {
   sheetTitle?: string;
   // Calendar year of the sheet (e.g. 2025, 2026)
   year?: number;
+  // Custom display order index for arranging sheet tabs
+  sortOrder?: number;
   // Custom display order of rows in the spreadsheet
   rowOrder?: string[];
   // Salary and carry-over configuration for both Monthly and 15th Kinsenas

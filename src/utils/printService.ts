@@ -169,7 +169,7 @@ export function downloadBudgetPdf(
       head: [['Executive Metric', `Amount (${getActiveCurrencyConfig().code})`, 'Notes']],
       body: [
         [`Total Gross ${rl.salary}`, formatAsciiPHP(combined.salaryVal), 'Combined salary across sheets'],
-        ['Total Bills / Expenses', formatAsciiPHP(Math.abs(combined.totalExpenses)), `House, utilities, loans & ${rl.lazada}`],
+        ['Total (Bills + Savings)', formatAsciiPHP(Math.abs(combined.totalExpenses)), `Bills, ${rl.lazada}, ${rl.mp2} & ${rl.gotyme}`],
         [rl.metrobank, formatAsciiPHP(combined.plannedMetrobank), 'Regular monthly & cutoff bills'],
         [`${rl.qr_ph} & Online`, formatAsciiPHP(combined.plannedQrPh), 'Online shopping & digital orders'],
         [`${rl.mp2} Savings (Locked)`, formatAsciiPHP(Math.abs(combined.governmentSavings)), 'Long-term locked savings'],
